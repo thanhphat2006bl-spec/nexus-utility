@@ -46,6 +46,9 @@ jobs:
           } elseif ($ver -eq '1.0.3') {
             $title = "Nexus Utility v1.0.3"
             $notes = "Nexus Utility v1.0.3 — Filters out-of-region quests based on the account's real country and hardens HTTP 403 resilience and diagnostics."
+          } elseif ($ver -eq '1.0.4') {
+            $title = "Nexus Utility v1.0.4"
+            $notes = "Nexus Utility v1.0.4 — Reduces enrollment cooldown gap to 2 minutes, runs queued quests immediately after enrolling, and adds a live UI cooldown countdown."
           } else {
             $title = "Nexus Utility v$ver"
             $notes = "Nexus Utility v$ver Windows NSIS release."

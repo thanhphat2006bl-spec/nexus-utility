@@ -14,7 +14,7 @@ function claimPlatformForQuest(quest, options = {}) {
 const MAX_DAILY_ENROLLMENTS = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentIntervalMs = 720000 }) {
+function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentIntervalMs = 120000 }) {
   const cancelRenderer = inst => { const run=inst.nativeRun;if(run?.token&&inst.cdp?.connected)inst.cdp.evaluate(S.nativeRunStateSnippet(run.token,false),{timeoutMs:3000}).catch(()=>{}); };
   for(const name of ['pauseQueue','stopCurrentQuest','stop']){
     const original=Manager.prototype[name];if(typeof original!=='function')continue;
@@ -188,7 +188,14 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         inst.dailyEnrollTimestamps = (inst.dailyEnrollTimestamps || []).filter(ts => now - ts < DAY_MS);
         if (inst.dailyEnrollTimestamps.length >= MAX_DAILY_ENROLLMENTS) {
           drip.paused = true;
-          this.emit('instance:drip', { id: inst.id, queued: drip.queue.length, pending: drip.pending, paused: true });
+          this.emit('instance:drip', {
+            id: inst.id,
+            queued: drip.queue.length,
+            pending: drip.pending,
+            paused: true,
+            nextEnrollAt: drip.nextEnrollAt || 0,
+            enrollIntervalMs: enrollmentIntervalMs,
+          });
           this.log(inst, '⚠ Đã đạt giới hạn nhận nhiệm vụ an toàn hàng ngày (' + MAX_DAILY_ENROLLMENTS + '/24 giờ). Hàng đợi đã tạm dừng để tránh spam nhiệm vụ.');
           return;
         }
@@ -201,6 +208,8 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         }));
         if (!current()) return;
         if (!enrolled?.ok || !enrolled.enrolled) {
+          if (reservation?.ok) this.questRetryBudget?.settleEnrollment?.(inst.id, reservation, enrollmentIntervalMs, false);
+          drip.nextEnrollAt = reservation?.previous || 0;
           const reason = String(enrolled?.reason || '');
           const isPerQuest403 = !inst.trafficHold && !inst.requestNote && (
             enrolled?.status === 403 ||
@@ -209,8 +218,6 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
             (reason === 'enroll-unknown_error' && !(Date.now() < (inst.rateLimitedUntil || 0)) && (!enrolled?.status || enrolled.status < 500))
           );
           if (isPerQuest403) {
-            if (reservation?.ok) this.questRetryBudget?.settleEnrollment?.(inst.id, reservation, enrollmentIntervalMs, false);
-            drip.nextEnrollAt = reservation?.previous || 0;
             if (!this.questExcluded?.(inst, quest.id)) {
               inst.questRunSummary.skipped++;
               if (typeof this.skipQueuedQuest === 'function') {
@@ -230,8 +237,19 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         }
         inst.enroll403Streak?.clear?.();
         inst.dailyEnrollTimestamps.push(now);
-
-        return;
+        const settledUntil = reservation?.ok ? this.questRetryBudget?.settleEnrollment?.(inst.id, reservation, enrollmentIntervalMs, true) : null;
+        if (Number.isFinite(settledUntil) && settledUntil > 0) drip.nextEnrollAt = settledUntil;
+        quest.enrolled = true;
+        quest.enrolledAt = enrolled.enrolledAt || now;
+        this.emit('instance:drip', {
+          id: inst.id,
+          queued: drip.queue.length,
+          pending: drip.pending,
+          paused: drip.paused,
+          nextEnrollAt: drip.nextEnrollAt,
+          enrollIntervalMs: enrollmentIntervalMs,
+          dailyEnrollCount: inst.dailyEnrollTimestamps.length,
+        });
       }
       const budget = this.questRetryBudget?.take(inst.id, quest.id, Math.max(quest.progress || 0,inst.confirmedQuestProgress?.[quest.id]?.elapsedSeconds||0), quest.enrolledAt);
       if (budget?.waiting) { drip.queue = [...drip.queue.filter(id => id !== quest.id), quest.id]; return; }
@@ -287,7 +305,14 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
       }
       drip.pending = [...drip.queue];
       drip.currentQuestId = null;
-      this.emit('instance:drip', { id: inst.id, queued: drip.queue.length, pending: drip.pending, paused: drip.paused });
+      this.emit('instance:drip', {
+        id: inst.id,
+        queued: drip.queue.length,
+        pending: drip.pending,
+        paused: drip.paused,
+        nextEnrollAt: drip.nextEnrollAt || 0,
+        enrollIntervalMs: enrollmentIntervalMs,
+      });
       if (!drip.queue.length && inst.questRunSummary) {
         this.emit('quests:run-summary', { id: inst.id, ...inst.questRunSummary });
         inst.questRunSummary = null;

@@ -40,9 +40,12 @@ function writeHistory(file, data) {
 }
 
 class QuestRetryBudget {
-  constructor(file = null, now = () => Date.now()) {
+  constructor(file = null, now = () => Date.now(), options = {}) {
     this.now = now;
     this.file = file;
+    this.maxEnrollmentIntervalMs = Number.isFinite(options?.maxEnrollmentIntervalMs) && options.maxEnrollmentIntervalMs > 0
+      ? options.maxEnrollmentIntervalMs
+      : null;
     this.entries = Object.create(null);
     this.enrollments = Object.create(null);
     this.readFailed = false;
@@ -137,10 +140,23 @@ class QuestRetryBudget {
     } catch { /* The current checkpoint remains authoritative. */ }
     return true;
   }
-  enrollmentUntil(account) { return this.enrollments[account] || 0; }
+  enrollmentUntil(account, interval = this.maxEnrollmentIntervalMs) {
+    const until = this.enrollments[account] || 0;
+    if (Number.isFinite(interval) && interval > 0) {
+      const maxUntil = this.now() + interval;
+      if (until > maxUntil) {
+        if (!this.readFailed) {
+          this.enrollments[account] = maxUntil;
+          if (!this.save()) this.enrollments[account] = until;
+        }
+        return maxUntil;
+      }
+    }
+    return until;
+  }
   reserveEnrollment(account, interval) {
     if (this.readFailed) return { ok: false, error: "Không thể đọc lịch sử thử lại nhiệm vụ. Hàng đợi vẫn được giữ nguyên." };
-    const previous = this.enrollmentUntil(account);
+    const previous = this.enrollmentUntil(account, interval);
     const now = this.now();
     if (now < previous) return { ok: false, waiting: true, until: previous };
     const until = now + interval;

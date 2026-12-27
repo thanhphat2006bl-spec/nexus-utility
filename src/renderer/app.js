@@ -349,6 +349,132 @@ function fmtDuration(seconds) {
   return m + ":" + String(s % 60).padStart(2, "0");
 }
 
+const DEFAULT_ENROLL_INTERVAL_MS = 120000;
+
+function enrollCooldownMinutes(snap) {
+  const ms = Number(snap?.enrollIntervalMs);
+  const effectiveMs = Number.isFinite(ms) && ms > 0 ? ms : DEFAULT_ENROLL_INTERVAL_MS;
+  return Math.max(1, Math.round(effectiveMs / 60000));
+}
+
+function fmtCountdownMmSs(remainingMs) {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+}
+
+function enrollQueueState(snap) {
+  if (!snap) return { paused: false, queued: 0, running: 0, nextEnrollAt: 0 };
+  const active = (snap.lastState && snap.lastState.questify && snap.lastState.questify.active) || [];
+  const running = active.filter(e => e.status === "running").length;
+  const queued = snap.queued !== undefined
+    ? (Number(snap.queued) || 0)
+    : active.filter(e => e.status === "queued").length;
+  return {
+    paused: !!snap.paused,
+    queued,
+    running,
+    nextEnrollAt: Number(snap.nextEnrollAt) || 0,
+  };
+}
+
+function isEnrollCooldownActive(snap, now = Date.now()) {
+  const qs = enrollQueueState(snap);
+  return !qs.paused && qs.queued > 0 && qs.running === 0 && qs.nextEnrollAt > now;
+}
+
+let enrollCooldownTimer = null;
+let enrollCooldownAccountId = null;
+
+function stopEnrollCooldownTicker() {
+  if (enrollCooldownTimer !== null) {
+    clearInterval(enrollCooldownTimer);
+    enrollCooldownTimer = null;
+  }
+  enrollCooldownAccountId = null;
+}
+
+function renderEnrollCooldown(id, refs = ui.get(id), snap = state.snapshots.get(id), now = Date.now()) {
+  if (!refs || id !== state.active) return;
+  const activeCountdown = isEnrollCooldownActive(snap, now);
+  const remainingMs = activeCountdown ? Math.max(0, Number(snap.nextEnrollAt) - now) : 0;
+  const countdownText = activeCountdown ? fmtCountdownMmSs(remainingMs) : "";
+
+  if (refs.safetyPill) {
+    const used = Number(snap?.dailyEnrollCount) || 0;
+    const limit = Number(snap?.dailyEnrollLimit) || 4;
+    const mins = enrollCooldownMinutes(snap);
+    const pillText = activeCountdown
+      ? `An toàn: ${used}/${limit} · chờ ${countdownText}`
+      : `An toàn: ${used}/${limit} · nghỉ ${mins}p`;
+    if (refs.safetyPill.textContent !== pillText) {
+      refs.safetyPill.textContent = pillText;
+    }
+    const pillTitle = `Chế độ an toàn: giới hạn nhận nhiệm vụ hàng ngày và khoảng nghỉ bảo vệ ${mins} phút`;
+    if (refs.safetyPill.title !== pillTitle) {
+      refs.safetyPill.title = pillTitle;
+    }
+    refs.safetyPill.classList.toggle("warn", used >= limit - 1 && used < limit);
+    refs.safetyPill.classList.toggle("cap", used >= limit);
+  }
+
+  if (refs._rowMap && refs._rowMap.size) {
+    for (const [questId, rowRefs] of refs._rowMap) {
+      if (!rowRefs.dequeueBtn) continue;
+      const baseText = `Trong hàng đợi (#${rowRefs.queuePlace})`;
+      const nextBtnText = activeCountdown && questId === refs._nextUnenrolledQueuedId
+        ? `${baseText} · ${countdownText}`
+        : baseText;
+      if (rowRefs.dequeueBtn.textContent !== nextBtnText) {
+        rowRefs.dequeueBtn.textContent = nextBtnText;
+      }
+    }
+  }
+}
+
+function syncEnrollCooldownTicker(id = state.active) {
+  if (!id || id !== state.active) {
+    stopEnrollCooldownTicker();
+    return;
+  }
+  const refs = ui.get(id);
+  const snap = state.snapshots.get(id);
+  if (!refs || !snap) {
+    stopEnrollCooldownTicker();
+    return;
+  }
+  const now = Date.now();
+  renderEnrollCooldown(id, refs, snap, now);
+  if (!isEnrollCooldownActive(snap, now)) {
+    stopEnrollCooldownTicker();
+    return;
+  }
+  if (enrollCooldownTimer !== null && enrollCooldownAccountId === id) return;
+  stopEnrollCooldownTicker();
+  enrollCooldownAccountId = id;
+  enrollCooldownTimer = setInterval(() => {
+    if (state.active !== enrollCooldownAccountId) {
+      stopEnrollCooldownTicker();
+      return;
+    }
+    const curRefs = ui.get(enrollCooldownAccountId);
+    const curSnap = state.snapshots.get(enrollCooldownAccountId);
+    if (!curRefs || !curRefs.safetyPill?.isConnected || !curSnap) {
+      stopEnrollCooldownTicker();
+      return;
+    }
+    const tickNow = Date.now();
+    const stillActive = isEnrollCooldownActive(curSnap, tickNow);
+    if (document.hidden && stillActive) return;
+    renderEnrollCooldown(enrollCooldownAccountId, curRefs, curSnap, tickNow);
+    refreshBadge(enrollCooldownAccountId);
+    if (!stillActive) {
+      stopEnrollCooldownTicker();
+    }
+  }, 1000);
+}
+
 function rewardLabel(quest) {
   switch (quest.rewardType) {
     case 3:
@@ -1722,7 +1848,10 @@ function tickTimers() {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) tickTimers();
+  if (!document.hidden) {
+    tickTimers();
+    syncEnrollCooldownTicker(state.active);
+  }
 });
 
 function updateQuestProgressInDom(questId, payload, snap) {
@@ -1777,7 +1906,9 @@ setInterval(tickTimers, 1000);
 function updateQuests(id, refs) {
   try {
     _renderQuestsInternal(id, refs);
+    syncEnrollCooldownTicker(id);
   } catch (err) {
+    if (id === state.active) stopEnrollCooldownTicker();
     console.error("updateQuests caught error:", err);
     if (refs?.tbody) {
       refs.tbody.innerHTML =
@@ -1895,13 +2026,7 @@ function _renderQuestsInternal(id, refs) {
   const ignoredBtn = refs.filterBtns?.find(b => b.dataset.filter === "ignored");
   if (ignoredBtn) ignoredBtn.textContent = ignoredCount ? `Đã ẩn (${ignoredCount})` : "Đã ẩn";
 
-  if (refs.safetyPill) {
-    const used = Number(snap?.dailyEnrollCount) || 0;
-    const limit = Number(snap?.dailyEnrollLimit) || 4;
-    refs.safetyPill.textContent = `An toàn: ${used}/${limit} · nghỉ 12p`;
-    refs.safetyPill.classList.toggle("warn", used >= limit - 1 && used < limit);
-    refs.safetyPill.classList.toggle("cap", used >= limit);
-  }
+  renderEnrollCooldown(id, refs, snap);
 
   let filtered = effectiveQuests.filter(q => {
     if (q.expired) return false;
@@ -1936,6 +2061,19 @@ function _renderQuestsInternal(id, refs) {
     ((snap && snap.pending) || []).filter(qid => !activeIds.has(qid)).map((qid, i) => [qid, i])
   );
   const waitingCount = active.filter(e => e.status === "queued").length;
+
+  const queuedCandidates = [];
+  for (const q of effectiveQuests) {
+    const entry = active.find(e => e.id === q.id);
+    const isRunning = entry && entry.status === "running";
+    const isQueued = !isRunning && ((entry && entry.status === "queued") || pendingOrder.has(q.id));
+    if (!isQueued) continue;
+    const place = (entry && entry.queuePosition) ? entry.queuePosition : (entry ? 1 : waitingCount + (pendingOrder.get(q.id) || 0) + 1);
+    queuedCandidates.push({ q, place });
+  }
+  queuedCandidates.sort((a, b) => a.place - b.place);
+  const nextUnenrolled = queuedCandidates.find(item => !item.q.enrolledAt && !item.q.enrolled);
+  refs._nextUnenrolledQueuedId = nextUnenrolled ? String(nextUnenrolled.q.id) : null;
 
   function getQueueRank(q) {
     const entry = active.find(e => e.id === q.id);
@@ -2308,6 +2446,8 @@ function _renderQuestsInternal(id, refs) {
       bar: tr.querySelector(".progress > div"),
       pct: tr.querySelector(".pct"),
       pauseBtn: tr.querySelector(".qpause"),
+      dequeueBtn: tr.querySelector(".qdequeue"),
+      queuePlace: place,
     });
     frag.appendChild(tr);
   }
@@ -2708,6 +2848,7 @@ function updateAccountView(id,refs=ui.get(id)) {
 }
 
 function renderMain() {
+  stopEnrollCooldownTicker();
   const main = document.getElementById("main");
   if(window.ProfileMaker.accountId!==state.active)window.ProfileMaker.close();else window.ProfileMaker.park();
   parkNitroView(nitro.accountId!==state.active);
@@ -2815,6 +2956,7 @@ function renderMain() {
   const account = state.accounts.find(a => a.id === id);
   if (!account) return;
   const refs = {};
+  const safetyMins = enrollCooldownMinutes(state.snapshots.get(id));
 
   const panel = document.createElement("div");
   panel.className = "panel";
@@ -2903,7 +3045,7 @@ function renderMain() {
     '<option value="expiry-asc">Sắp hết hạn</option>' +
     '<option value="newest">Mới thêm gần đây</option>' +
     '</select>' +
-    '<span class="qsafety-pill" title="Chế độ an toàn: giới hạn nhận nhiệm vụ hàng ngày và khoảng nghỉ bảo vệ 12 phút">An toàn: 0/4 · nghỉ 12p</span>' +
+    '<span class="qsafety-pill" title="Chế độ an toàn: giới hạn nhận nhiệm vụ hàng ngày và khoảng nghỉ bảo vệ ' + safetyMins + ' phút">An toàn: 0/4 · nghỉ ' + safetyMins + 'p</span>' +
     '</div>' +
 
     '<section class="workspace-section quest-table-section" aria-label="Nhiệm vụ"><table class="quests"><thead><tr>' +
@@ -3568,6 +3710,10 @@ function handleIpc(msg) {
       snap.queued = payload.queued;
       snap.paused = payload.paused;
       if (payload.pending) snap.pending = payload.pending;
+      if (payload.nextEnrollAt !== undefined) snap.nextEnrollAt = payload.nextEnrollAt;
+      if (payload.enrollIntervalMs !== undefined) snap.enrollIntervalMs = payload.enrollIntervalMs;
+      if (payload.dailyEnrollCount !== undefined) snap.dailyEnrollCount = payload.dailyEnrollCount;
+      if (payload.dailyEnrollLimit !== undefined) snap.dailyEnrollLimit = payload.dailyEnrollLimit;
       if (payload.requestNote !== undefined) snap.requestNote = payload.requestNote;
       if (payload.requestPauseKind !== undefined) snap.requestPauseKind = payload.requestPauseKind;
       if (payload.questHistoryError !== undefined) snap.questHistoryError = payload.questHistoryError;
@@ -3634,6 +3780,9 @@ function handleIpc(msg) {
       if (payload.queued !== undefined) snap.queued = payload.queued;
       if (payload.paused !== undefined) snap.paused = payload.paused;
       if (payload.nextEnrollAt !== undefined) snap.nextEnrollAt = payload.nextEnrollAt;
+      if (payload.enrollIntervalMs !== undefined) snap.enrollIntervalMs = payload.enrollIntervalMs;
+      if (payload.dailyEnrollCount !== undefined) snap.dailyEnrollCount = payload.dailyEnrollCount;
+      if (payload.dailyEnrollLimit !== undefined) snap.dailyEnrollLimit = payload.dailyEnrollLimit;
       if (payload.rateLimitedUntil !== undefined) snap.rateLimitedUntil = payload.rateLimitedUntil;
       if (payload.questEnrollmentBlockedUntil !== undefined) snap.questEnrollmentBlockedUntil = payload.questEnrollmentBlockedUntil;
       if (payload.requestNote !== undefined) snap.requestNote = payload.requestNote;

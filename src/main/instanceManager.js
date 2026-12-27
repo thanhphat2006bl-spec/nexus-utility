@@ -71,7 +71,7 @@ const STALL_FAILURES = 3;
 const RESTART_COOLDOWN_MS = 10 * 60 * 1000;
 const MAX_LOG = 300;
 
-const DRIP_MIN_INTERVAL = 12 * 60 * 1000;
+const DRIP_MIN_INTERVAL = 2 * 60 * 1000;
 const DRIP_POLL_INTERVAL = 30 * 1000;
 const QUEST_PROGRESS_TIMEOUT = 3 * 60 * 1000;
 const LAUNCH_CONCURRENCY = 8;
@@ -274,7 +274,11 @@ class InstanceManager {
       appVersion: require('../../package.json').version, upload: (body, options) => this.webhookLogger.sendReport(body, options),
       file: store.file ? path.join(path.dirname(store.file), 'automatic-error-report-limits.json') : null,
       production: app?.isPackaged === true });
-    this.questRetryBudget = new QuestRetryBudget(store.file ? path.join(path.dirname(store.file), "quest-retries.json") : null);
+    this.questRetryBudget = new QuestRetryBudget(
+      store.file ? path.join(path.dirname(store.file), "quest-retries.json") : null,
+      undefined,
+      { maxEnrollmentIntervalMs: DRIP_MIN_INTERVAL }
+    );
     this.badgeVariety = new BadgeVariety({
       file: store.file ? path.join(path.dirname(store.file), 'badge-variety.json') : null,
       supported: ['win32', 'linux'].includes(this.platform || process.platform),
@@ -583,6 +587,17 @@ class InstanceManager {
   }
 
   emit(type, payload) {
+    if (type === 'instance:drip' && payload && typeof payload === 'object') {
+      const inst = payload.id ? this.instances?.get?.(payload.id) : null;
+      const nextEnrollAt = inst
+        ? Math.max(payload.nextEnrollAt || 0, this.effectiveNextEnrollAt(inst))
+        : (payload.nextEnrollAt !== undefined ? payload.nextEnrollAt : 0);
+      payload = {
+        ...payload,
+        enrollIntervalMs: payload.enrollIntervalMs ?? DRIP_MIN_INTERVAL,
+        nextEnrollAt,
+      };
+    }
     try {
       this.onEvent(type, payload);
     } catch {
@@ -1276,7 +1291,8 @@ class InstanceManager {
             requestNote: inst.requestNote || null,
             requestPauseKind: inst.requestPauseKind || null,
             questHistoryError: inst.questHistoryError || null,
-            nextEnrollAt: (inst.drip && inst.drip.nextEnrollAt) || 0,
+            nextEnrollAt: this.effectiveNextEnrollAt(inst),
+            enrollIntervalMs: DRIP_MIN_INTERVAL,
             rateLimitedUntil: inst.rateLimitedUntil || null,
             questEnrollmentBlockedUntil: inst.questEnrollmentBlockedUntil || 0,
           });
@@ -3387,7 +3403,8 @@ class InstanceManager {
       requestNote: inst.requestNote || null,
       requestPauseKind: inst.requestPauseKind || null,
       questHistoryError: inst.questHistoryError || null,
-      nextEnrollAt: (inst.drip && inst.drip.nextEnrollAt) || 0,
+      nextEnrollAt: this.effectiveNextEnrollAt(inst),
+      enrollIntervalMs: DRIP_MIN_INTERVAL,
       rateLimitedUntil: inst.rateLimitedUntil || null,
       questEnrollmentBlockedUntil: inst.questEnrollmentBlockedUntil || 0,
     });
@@ -3864,10 +3881,19 @@ class InstanceManager {
     }, DRIP_POLL_INTERVAL);
   }
 
+  effectiveNextEnrollAt(inst) {
+    if (!inst) return 0;
+    return Math.max(
+      inst.drip?.nextEnrollAt || 0,
+      this.questRetryBudget?.enrollmentUntil(inst.id, DRIP_MIN_INTERVAL) || 0,
+      inst.questEnrollmentBlockedUntil || 0
+    );
+  }
+
   enrollCooldown(inst) {
     const now = Date.now();
     const limited = inst.rateLimitedUntil ? inst.rateLimitedUntil - now : 0;
-    const spacing = Math.max(inst.drip?.nextEnrollAt || 0, this.questRetryBudget?.enrollmentUntil(inst.id) || 0) - now;
+    const spacing = Math.max(inst.drip?.nextEnrollAt || 0, this.questRetryBudget?.enrollmentUntil(inst.id, DRIP_MIN_INTERVAL) || 0) - now;
     return Math.max(0, limited, spacing, (inst.questEnrollmentBlockedUntil || 0) - now);
   }
 
@@ -4253,7 +4279,8 @@ class InstanceManager {
       pending: (inst.drip && inst.drip.pending) || [],
       rateLimitedUntil: inst.rateLimitedUntil || null,
 
-      nextEnrollAt: (inst.drip && inst.drip.nextEnrollAt) || 0,
+      nextEnrollAt: this.effectiveNextEnrollAt(inst),
+      enrollIntervalMs: DRIP_MIN_INTERVAL,
       questEnrollmentBlockedUntil: inst.questEnrollmentBlockedUntil || 0,
       log: inst.log.slice(-150),
       hasProc: !!inst.proc,
@@ -4306,4 +4333,4 @@ class InstanceManager {
 
 require("./nativeQuestController").installNativeQuestController(InstanceManager, { snippets: S, sleep, enrollmentIntervalMs: DRIP_MIN_INTERVAL });
 
-module.exports = { InstanceManager, getFreePort };
+module.exports = { InstanceManager, getFreePort, DRIP_MIN_INTERVAL };
