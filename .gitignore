@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+scripts/portable-launcher/target/
+
+# Build outputs & backups
+dist/
+output EXE/
+*.exe
+*.blockmap
+latest.yml
+*.bak
+*.tmp
+*.log
+*.zip
+*.sha256
+
+# Local user data & secrets (never commit)
+.env
+.env.*
+data/
+profiles/
+cache/
+backups/
+accounts.json
+receipts.json
+reward-archive.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pem
+*.key
+*.pfx
+*.p12
+*.secret
+
+# OS
+.DS_Store
+Thumbs.db

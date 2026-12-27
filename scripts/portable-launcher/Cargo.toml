@@ -1,0 +1,15 @@
+[package]
+name = "orb-portable"
+version = "0.6.10"
+edition = "2021"
+publish = false
+
+[dependencies]
+sha2 = "0.10.9"
+zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

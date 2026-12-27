@@ -1,0 +1,262 @@
+{
+  "format": 1,
+  "id": "legacy-20261212-070-r3",
+  "adapter": "electron-questify",
+  "selection": "bundled-set-only",
+  "platforms": {
+    "win": {
+      "format": 1,
+      "family": "app",
+      "platform": "win",
+      "arch": "x64",
+      "channel": "stable",
+      "version": "1.0.9273",
+      "files": [
+        {
+          "name": "host",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/full.distro",
+          "bytes": 121553800,
+          "sha256": "f0f26b0edf51a0d3f38b7401c4f102df06e145b2160458123abe2d22d5496285"
+        },
+        {
+          "name": "discord_desktop_core",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_desktop_core/1/full.distro",
+          "bytes": 482253,
+          "sha256": "65279354d5f0fd817974ee5a06fdcc8c9c29c957dffe573575f6c17ae1189575"
+        },
+        {
+          "name": "discord_erlpack",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_erlpack/1/full.distro",
+          "bytes": 209523,
+          "sha256": "7af24fcdbbc628d1697d55f6849c29e4e2dfee488b7171d5fffd3f2dd1b891d7"
+        },
+        {
+          "name": "discord_spellcheck",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_spellcheck/1/full.distro",
+          "bytes": 1509543,
+          "sha256": "2979da672fecb60f111fe4be7cd0a5824af2a3e2eb7dd83a5080adea8fed7cac"
+        },
+        {
+          "name": "discord_utils",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_utils/1/full.distro",
+          "bytes": 1298848,
+          "sha256": "aa97bae3fd9a0d05992b49a6e7246ef43b9ccf156bf1a8f378753d0c10af213b"
+        },
+        {
+          "name": "discord_voice",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_voice/1/full.distro",
+          "bytes": 14566575,
+          "sha256": "4c46bb420d358d32a6d5c2186cf1ffd934ed8942d3e6c53e225da18c90420407"
+        },
+        {
+          "name": "discord_notifications",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_notifications/1/full.distro",
+          "bytes": 20303,
+          "sha256": "ed2367e32cc9130b5fc76265b0bd563d02a44e8c59183a27b134f7348320f7c4"
+        },
+        {
+          "name": "discord_rpc",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_rpc/1/full.distro",
+          "bytes": 29736,
+          "sha256": "f067053940e8fc110916fc75709a1b6c57388173da26e7c5d81a1f3e8863ed5f"
+        },
+        {
+          "name": "discord_clips",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_clips/1/full.distro",
+          "bytes": 15240994,
+          "sha256": "c7d2daf18fefe1230057c5701fa862871f1d405cf59108e8100b52c16d3b0d59"
+        },
+        {
+          "name": "discord_cloudsync",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_cloudsync/1/full.distro",
+          "bytes": 1434370,
+          "sha256": "354797ebe58e67aceece064ad1856a4efdf4dc135d7a9408e6a7d262affd457e"
+        },
+        {
+          "name": "discord_desktop_overlay",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_desktop_overlay/1/full.distro",
+          "bytes": 316805,
+          "sha256": "3e99c888d425563e1d3b7854fed2d9d0115eefeb3d240031d81a1b55136e9631"
+        },
+        {
+          "name": "discord_dispatch",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_dispatch/1/full.distro",
+          "bytes": 3654275,
+          "sha256": "789288038b088d3e85bba6ecffccddd5ee0d08d8184435f35939d1bb7ab54309"
+        },
+        {
+          "name": "discord_game_utils",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_game_utils/1/full.distro",
+          "bytes": 385547,
+          "sha256": "be9eda59732a9948d30a30d290db5032d566dbf92af4e28bd93681e6056b85b8"
+        },
+        {
+          "name": "discord_hook",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_hook/1/full.distro",
+          "bytes": 2086775,
+          "sha256": "d4729d4ab859c3d4ca75e5897fcb73de38e84b1203ba9bcc12b19a2880af4d77"
+        },
+        {
+          "name": "discord_krisp",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_krisp/1/full.distro",
+          "bytes": 27919796,
+          "sha256": "65756bbbac91f3d7455e9eb11ff1dbfd7866a0fe3ef07e1ab22d296357ab421c"
+        },
+        {
+          "name": "discord_media",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_media/1/full.distro",
+          "bytes": 296024,
+          "sha256": "c2fdcd6e83d3dd7657045d78e2548576d67e368ffd2ca4068e87c29897bd4113"
+        },
+        {
+          "name": "discord_modules",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_modules/1/full.distro",
+          "bytes": 2663255,
+          "sha256": "f5b270620559b2832c8b94f84d42481f46c18e83630c917f6e4550fa62a7ec22"
+        },
+        {
+          "name": "discord_ndi",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_ndi/1/full.distro",
+          "bytes": 2916459,
+          "sha256": "041f695423f642a5781aa79d4cc63d3be032ad19760860edef453f4369012642"
+        },
+        {
+          "name": "discord_overlay2",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_overlay2/1/full.distro",
+          "bytes": 682794,
+          "sha256": "695f618640b15989166eee14ba80b58d1cf6947d48295234a6fb4d993052a969"
+        },
+        {
+          "name": "discord_premap",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_premap/1/full.distro",
+          "bytes": 141266,
+          "sha256": "6db17445a98e86d126622ba894d33d58be533497f4ea7bfa9a45bdd3313aab84"
+        },
+        {
+          "name": "discord_sysimg",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_sysimg/1/full.distro",
+          "bytes": 202388,
+          "sha256": "db331aea6cc5728adcdfac57dfabf2623458c3f39e1902d169ea94812e29d161"
+        },
+        {
+          "name": "discord_zstd",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/win/x64/1.0.9273/discord_zstd/1/full.distro",
+          "bytes": 249125,
+          "sha256": "0662555f9fcdb5047adf0e63a06d6bc969e2786f364c276912f3024a8c3f8f14"
+        }
+      ]
+    },
+    "linux": {
+      "format": 1,
+      "family": "app",
+      "platform": "linux",
+      "arch": "x64",
+      "channel": "stable",
+      "version": "1.0.174",
+      "files": [
+        {
+          "name": "host",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/full.distro",
+          "bytes": 94297805,
+          "sha256": "a9c91eb6d1d627a167ac70ee20a78c13072b68811275a4c81ba4f6a367eab7d8"
+        },
+        {
+          "name": "discord_desktop_core",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_desktop_core/1/full.distro",
+          "bytes": 482500,
+          "sha256": "2f3179d84694f2d2f55180ab94dcdf61e3616fedc2d656c6b0faeed5d7893430"
+        },
+        {
+          "name": "discord_erlpack",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_erlpack/1/full.distro",
+          "bytes": 1850897,
+          "sha256": "a4826c7f44a95d36878c1e17ead175c1a63ab6ee3687caa8548bb5d8783e86ac"
+        },
+        {
+          "name": "discord_spellcheck",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_spellcheck/1/full.distro",
+          "bytes": 8973770,
+          "sha256": "265b941287928d1aeed2fdc29b94f7e6cae08047eefa863f08fcd7be2a9a899e"
+        },
+        {
+          "name": "discord_utils",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_utils/1/full.distro",
+          "bytes": 5177882,
+          "sha256": "de652c13afbf1fa59067f1d9a12c8de211f1905c230b7f9792b34db383bd3333"
+        },
+        {
+          "name": "discord_voice",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_voice/1/full.distro",
+          "bytes": 37082730,
+          "sha256": "503ee046d7fba5909aa86efad4d2067bce3219c58fbcbd480fd4f1023670a54a"
+        },
+        {
+          "name": "discord_rpc",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_rpc/1/full.distro",
+          "bytes": 29668,
+          "sha256": "65e299c00bda4016c4e64148541a363c163e9a5270e4f417161aedfa239081d2"
+        },
+        {
+          "name": "discord_cloudsync",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_cloudsync/1/full.distro",
+          "bytes": 1882407,
+          "sha256": "5fa0f0b29d60474db6b79f1cfb40501cb3e48d7b6e862fb30d582fdffa611d32"
+        },
+        {
+          "name": "discord_dispatch",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_dispatch/1/full.distro",
+          "bytes": 4222420,
+          "sha256": "facaf409dee3acf5dcce1624e8d7ac379f4d03f00fbffb5461f1933766ae857f"
+        },
+        {
+          "name": "discord_game_utils",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_game_utils/1/full.distro",
+          "bytes": 2849726,
+          "sha256": "2e4abccd34f1fdfc9ceeedb9a487d1d9676067b28145c0520eb64e22c5fd908e"
+        },
+        {
+          "name": "discord_krisp",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_krisp/1/full.distro",
+          "bytes": 34996259,
+          "sha256": "9c7d01ee91367621c64402ba3907bbc21906748566974f257d27770a9416b91d"
+        },
+        {
+          "name": "discord_modules",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_modules/1/full.distro",
+          "bytes": 1839869,
+          "sha256": "e7f22f02df711ea6f838eb48daf29928f072efe5c0e65ef2174426f67a296909"
+        },
+        {
+          "name": "discord_ndi",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_ndi/1/full.distro",
+          "bytes": 4597211,
+          "sha256": "40dfe06b31699a64be1fd55392cdb49398e7c719baa7dc4759a5e589842e7ab0"
+        },
+        {
+          "name": "discord_sysimg",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_sysimg/1/full.distro",
+          "bytes": 232151,
+          "sha256": "13654cc15ca5a0fa8dfaacac330884fb5a0de2e0ed359515021308b536e0c1bc"
+        },
+        {
+          "name": "discord_zstd",
+          "url": "https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.174/discord_zstd/1/full.distro",
+          "bytes": 294648,
+          "sha256": "8324749176f6e2b9e53f6778303b2ab87fe6683b289ba88515f951706c919227"
+        }
+      ]
+    }
+  },
+  "equicord": {
+    "apiUrl": "https://api.github.com/repos/Equicord/Equicord/releases/assets/924672339",
+    "sourceUrl": "https://github.com/Equicord/Equicord/releases/download/latest/desktop.asar",
+    "assetId": 924672339,
+    "bytes": 17761073,
+    "sha256": "377a54b49c2fd8347577a39480f5d1278e3918d8c2d60b4695be6cfb731055f8"
+  },
+  "repairs": {
+    "revision": "070-1",
+    "equicordCompatSha256": "b4b102449f4e552a837da3dfc7998396a93fe6b6b1c1fc381a840ce278f64c2d"
+  },
+  "revokedSetIds": []
+}

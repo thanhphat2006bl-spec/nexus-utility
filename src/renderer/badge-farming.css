@@ -1,0 +1,212 @@
+/* Badge Farming panel and activity navigation tiles */
+
+.badge-progress-section {
+  padding-block: 10px 14px;
+}
+
+.badge-progress-section[hidden] { display: none; }
+
+.badge-farming.is-collapsed,
+.badge-farming .workspace-heading {
+  cursor: pointer;
+}
+
+.badge-farming .workspace-heading:focus-visible {
+  outline: 2px solid var(--accent-2, #38bdf8);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm, 7px);
+}
+
+.badge-farming .workspace-header-actions { gap: 6px; }
+
+.badge-farming .workspace-header .badge-collapse {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+
+.badge-farming.is-collapsed .workspace-header { border-bottom: 0; }
+
+.badge-collapse svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.16s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.badge-collapse[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.badge-farming.is-collapsed:hover {
+  border-color: rgba(245, 185, 66, 0.45);
+  box-shadow: 0 10px 26px -16px rgba(245, 185, 66, 0.35);
+}
+
+.badge-progress-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px 38px;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding-block: 6px;
+  contain: layout style;
+}
+
+.badge-progress-row + .badge-progress-row {
+  border-top: 1px solid var(--line-soft, rgba(148, 163, 224, 0.08));
+}
+
+.badge-level {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.badge-level.unowned {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+
+.badge-progress-label,
+.badge-progress-detail {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.badge-progress-label b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text, #f1f3f9);
+}
+
+.badge-pending {
+  font-size: 10.5px;
+  color: var(--text-dim, #a5adc4);
+}
+
+.badge-progress-track {
+  height: 7px;
+  margin: 6px 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sunken, #080a10);
+  border: 1px solid var(--line-soft, rgba(148, 163, 224, 0.08));
+}
+
+.badge-progress-track > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.badge-progress-expected {
+  background: linear-gradient(90deg, rgba(148, 163, 224, 0.28), rgba(148, 163, 224, 0.48));
+}
+
+.badge-progress-registered {
+  background: linear-gradient(100deg, var(--badge-gradient-start, var(--orb, #f5b942)), var(--badge-gradient-end, var(--accent-2, #38bdf8)));
+}
+
+.badge-progress-detail {
+  font-size: 10.5px;
+  color: var(--text-dim, #a5adc4);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-progress-note {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-faint, #6f7892);
+  margin: 6px 0 0;
+}
+
+.badge-toggle {
+  margin: 0 !important;
+  justify-content: flex-end;
+}
+
+.badge-toggle .track {
+  transform: scale(0.88);
+  transform-origin: right center;
+}
+
+.badge-progress-row.complete .badge-progress-label,
+.badge-complete-label {
+  color: var(--orb, #f5b942);
+  font-weight: 700;
+}
+
+.badge-complete-label { font-size: 10.5px; }
+
+.activity-nav-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.stats .activity-nav-buttons .account-nav-button {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+}
+
+.stats .account-nav-button.badge-fill {
+  background: linear-gradient(135deg, rgba(217, 148, 30, 0.24), rgba(245, 185, 66, 0.14));
+  border-color: rgba(245, 185, 66, 0.42);
+  color: #fde68a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.stats .account-nav-button.badge-fill:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(217, 148, 30, 0.36), rgba(245, 185, 66, 0.22));
+  border-color: rgba(245, 185, 66, 0.65);
+  color: #fff;
+}
+
+.badge-settings-intro {
+  font-size: 12.5px;
+  color: var(--text-dim, #a5adc4);
+  margin: 0 0 8px;
+  line-height: 1.55;
+}
+
+.badge-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--line-soft, rgba(148, 163, 224, 0.08));
+  border-radius: var(--radius-sm, 7px);
+  background: var(--surface-2, #1b2030);
+  font-size: 13px;
+  color: var(--text, #f1f3f9);
+}
+
+@media (max-width: 1050px) {
+  .badge-progress-row { gap: 8px; }
+  .badge-pending { font-size: 9.5px; }
+  .badge-progress-detail { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-collapse svg { transition: none; }
+}

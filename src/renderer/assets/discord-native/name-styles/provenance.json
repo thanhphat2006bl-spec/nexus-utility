@@ -1,0 +1,87 @@
+{
+  "at": "2026-10-29T22:38:00.347Z",
+  "privateOnly": true,
+  "source": "Loaded native Discord Display Name Styles CSS, 29 October 2026",
+  "fontFamilies": [
+    "Sakura",
+    "Jellybean",
+    "Modern",
+    "Medieval",
+    "8Bit",
+    "Vampyre",
+    "Tempo",
+    "Monkey Bars",
+    "Mainframe",
+    "Headbang",
+    "Journal"
+  ],
+  "fonts": [
+    {
+      "family": "Sakura",
+      "url": "https://discord.com/assets/33d4f12a85e1f736.woff2",
+      "file": "33d4f12a85e1f736.woff2",
+      "sha256": "56ecd53359aeb2216d80b05f69416297e277423883987093acd0599454d9e8eb"
+    },
+    {
+      "family": "Jellybean",
+      "url": "https://discord.com/assets/e6f5f44abb520735.woff2",
+      "file": "e6f5f44abb520735.woff2",
+      "sha256": "9fc14d4c0f7f7cdee0bc77d518aa283a6016e753a49acffac17d15192e4cef0f"
+    },
+    {
+      "family": "Medieval",
+      "url": "https://discord.com/assets/52b541f86401a5b6.woff2",
+      "file": "52b541f86401a5b6.woff2",
+      "sha256": "2d38598492e7312d3ccaa2e98642a04d1deb7a38089ab201f8d6852b6907de40"
+    },
+    {
+      "family": "Modern",
+      "url": "https://discord.com/assets/c560709c3470bb66.woff2",
+      "file": "c560709c3470bb66.woff2",
+      "sha256": "817684312eef0281799a83221fb7e28904edeacf091f550f28f8c7b92e60df86"
+    },
+    {
+      "family": "8Bit",
+      "url": "https://discord.com/assets/69c735ca5c604de7.woff2",
+      "file": "69c735ca5c604de7.woff2",
+      "sha256": "a01e7e8a17bec67b8d18d274976f56d9ceb7c71334698f4a06921838742fd764"
+    },
+    {
+      "family": "Vampyre",
+      "url": "https://discord.com/assets/8f20cb550d739cea.woff2",
+      "file": "8f20cb550d739cea.woff2",
+      "sha256": "c529d168e2c030d999db38cf3b188a33e76b6d1e19a3dbd48b4b047f0b134b5b"
+    },
+    {
+      "family": "Tempo",
+      "url": "https://discord.com/assets/27b34a77ba5d693e.woff2",
+      "file": "27b34a77ba5d693e.woff2",
+      "sha256": "a8df0198358a5133f25623a4a37dcba7a163f2e3d3e9e1e352fc2d9382b1c9d1"
+    },
+    {
+      "family": "Monkey Bars",
+      "url": "https://discord.com/assets/45ef50dce38a931a.woff2",
+      "file": "45ef50dce38a931a.woff2",
+      "sha256": "8a67a3c9416d3c7aa09c2a5ae4c66b26e4d4d5106c2dbcca6f935dd27f229068"
+    },
+    {
+      "family": "Mainframe",
+      "url": "https://discord.com/assets/4841dace333e9054.woff2",
+      "file": "4841dace333e9054.woff2",
+      "sha256": "8c74310d018e3416cc2d0028f4500fd6cdbe7ab501a99d10b309fc504bf99b65"
+    },
+    {
+      "family": "Headbang",
+      "url": "https://discord.com/assets/c00df4f25667809b.woff2",
+      "file": "c00df4f25667809b.woff2",
+      "sha256": "34f6055abb787031bfd018d6076b1119e265266df9bdc0b2ddf7d21b16429262"
+    },
+    {
+      "family": "Journal",
+      "url": "https://discord.com/assets/aa59ae54ce7e540a.woff2",
+      "file": "aa59ae54ce7e540a.woff2",
+      "sha256": "c3a441e7e572abcaddca0f9151a74e0898432fc2588436b5ad4a51c571646649"
+    }
+  ],
+  "styleRules": 49
+}

@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://cdn.discordapp.com https://media.discordapp.net https://*.discord.com https://*.discordapp.com; img-src 'self' data: blob: https://cdn.discordapp.com https://media.discordapp.net https://*.discord.com https://*.discordapp.com;" />
+    <title>Nexus Utility</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="profile-maker.css" />
+    <link rel="stylesheet" href="account-workspace.css" />
+    <link rel="stylesheet" href="badge-farming.css" />
+    <link rel="stylesheet" href="assets/discord-native/name-styles/native.css" />
+    <link rel="stylesheet" href="feature-tools.css">
+    <link rel="stylesheet" href="account-tools.css">
+    <link rel="stylesheet" href="redesign.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Tài khoản được liệt kê ở thanh bên thay vì phía trên để danh sách luôn dễ đọc
+           ngay cả khi có nhiều tài khoản. Mọi thành phần không gắn riêng với tài khoản hiện tại
+           cũng đặt tại đây nên thanh bên bắt đầu từ đỉnh cửa sổ. -->
+      <aside class="rail">
+        <header class="rail-brand">
+          <span class="brand-mark"><img class="logo brand-icon" src="assets/icon.png" alt="Nexus Utility"/></span>
+          <span class="brand-name"><span>Nexus <em>Utility</em></span><small>Trình quản lý nhiệm vụ</small></span>
+          <button id="btn-settings" class="ghost icon" type="button" title="Cài đặt nhiệm vụ" aria-label="Cài đặt nhiệm vụ mặc định"><i class="i-gear" aria-hidden="true"></i></button>
+          <button id="btn-discord" class="ghost icon" type="button" data-external-url="https://discord.com/invite/DWFjKmMDrG" title="Máy chủ Discord Nexus Utility" aria-label="Mở máy chủ Discord Nexus Utility">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.8 5.3a18 18 0 0 0-4.5-1.4l-.6 1.2a16.7 16.7 0 0 0-5.4 0l-.6-1.2A18 18 0 0 0 4.2 5.3 18.3 18.3 0 0 0 1 17.6a18.8 18.8 0 0 0 5.5 2.8c.5-.6.9-1.3 1.2-2a11 11 0 0 1-1.8-.9l.4-.3a14.6 14.6 0 0 0 11.4 0l.4.3c-.6.4-1.2.7-1.8.9.3.7.7 1.4 1.2 2a18.8 18.8 0 0 0 5.5-2.8c.5-4.3-.9-8.5-3.2-12.3ZM8.4 15c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2c0 1.1-.8 2-1.8 2Zm7.2 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>
+          </button>
+        </header>
+
+        <div class="rail-tools">
+          <label class="language-switch"><span data-i18n="language">Ngôn ngữ</span><select id="app-language" aria-label="Ngôn ngữ"></select></label>
+          <nav class="rail-nav" aria-label="Công cụ ứng dụng">
+            <div class="rail-contact"><button id="btn-health-check" class="ghost" type="button"><svg class="rail-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span data-i18n="diagnostics">Kiểm tra khởi động</span></button></div>
+            <div class="rail-contact"><button id="btn-account-tools" class="ghost" type="button"><svg class="rail-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg><span>Phần thưởng &amp; huy hiệu</span></button></div>
+            <div class="rail-contact"><button id="btn-global-quests" class="ghost" type="button"><svg class="rail-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20M12 2a14.5 14.5 0 0 1 0 20M2 12h20"/></svg><span>Nhiệm vụ Toàn cầu</span></button></div>
+            <div class="rail-contact"><button id="btn-export-summary" class="ghost" type="button"><svg class="rail-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>Xuất Tóm tắt</span></button></div>
+            <div class="rail-contact"><button id="btn-vpn-guide" class="ghost" type="button"><svg class="rail-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Hướng dẫn VPN</span></button></div>
+          </nav>
+
+          <!-- Chỉ hiển thị từ tài khoản thứ hai trở đi: khi chỉ có một tài khoản, bốn nút này
+               trùng chức năng với các nút trong bảng riêng. renderTabs sẽ quyết định hiển thị. -->
+          <div class="rail-actions" id="global-actions" style="display:none">
+            <p class="section-label">Tất cả tài khoản</p>
+            <div class="rail-actions-grid">
+              <button id="btn-queue-all" class="ghost" title="Thêm tất cả nhiệm vụ khả dụng vào hàng đợi trên mọi tài khoản"><svg class="queue-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 12h8M4 18h8m6-6v8m-4-4h8"/></svg><span>Xếp hàng tất cả</span></button>
+              <button id="btn-pause-all" class="ghost" title="Tạm dừng các hàng đợi đang chạy"><svg class="queue-action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg><span>Tạm dừng tất cả</span></button>
+              <button id="btn-resume-all" class="ghost" title="Tiếp tục tất cả hàng đợi đang tạm dừng"><svg class="queue-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8Z"/></svg><span>Tiếp tục tất cả</span></button>
+              <button id="btn-clear-all" class="ghost" title="Xóa tất cả hàng đợi nhưng giữ lại các nhiệm vụ đang hoàn thành"><svg class="queue-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 12h8M4 18h8m3-5 6 6m0-6-6 6"/></svg><span>Xóa tất cả</span></button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="rail-footer">
+          <section class="sponsor-card discord-server-card" aria-labelledby="sponsor-title">
+            <div class="sponsor-head">
+              <span class="sponsor-ad-tag">CỘNG ĐỒNG</span>
+              <span class="sponsor-kicker">MÁY CHỦ DISCORD</span>
+            </div>
+            <h2 id="sponsor-title">Tham gia Discord</h2>
+            <p>Hỗ trợ, cập nhật &amp; giao lưu cùng cộng đồng.</p>
+            <div class="sponsor-links">
+              <button type="button" class="sponsor-link sponsor-link-accent discord-join-btn" data-external-url="https://discord.com/invite/DWFjKmMDrG">
+                <span class="discord-join-label">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.8 5.3a18 18 0 0 0-4.5-1.4l-.6 1.2a16.7 16.7 0 0 0-5.4 0l-.6-1.2A18 18 0 0 0 4.2 5.3 18.3 18.3 0 0 0 1 17.6a18.8 18.8 0 0 0 5.5 2.8c.5-.6.9-1.3 1.2-2a11 11 0 0 1-1.8-.9l.4-.3a14.6 14.6 0 0 0 11.4 0l.4.3c-.6.4-1.2.7-1.8.9.3.7.7 1.4 1.2 2a18.8 18.8 0 0 0 5.5-2.8c.5-4.3-.9-8.5-3.2-12.3ZM8.4 15c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2c0 1.1-.8 2-1.8 2Zm7.2 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>
+                  <span>Tham gia máy chủ Discord</span>
+                </span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </section>
+        </footer>
+      </aside>
+
+      <header class="account-bar">
+        <div class="account-bar-head">
+          <span class="account-bar-kicker">TÀI KHOẢN</span>
+          <strong class="account-bar-title">Chuyển tài khoản</strong>
+          <div id="total-orbs-summary" class="total-orbs-summary" aria-live="polite" title="Tổng số dư Orbs trực tiếp của tất cả tài khoản">
+            <img class="orb-inline" src="assets/orb-mono.svg" alt=""/>
+            <b id="total-orbs-value">0</b>
+            <span>Tổng Orbs</span>
+            <em id="total-active-value" class="total-active-pill">0 đang hoạt động</em>
+          </div>
+        </div>
+        <nav id="tabs" class="tabs" aria-label="Chuyển tài khoản"></nav>
+      </header>
+
+      <div id="update-bar" class="update-bar" style="display:none"></div>
+      <div id="upgrade-welcome" class="upgrade-welcome" role="status" aria-live="polite" hidden><span id="upgrade-welcome-text"></span><button id="upgrade-welcome-dismiss" class="ghost small" type="button" aria-label="Đóng thông báo cập nhật">Đóng</button></div>
+      <div id="developer-notice-bar" class="developer-notice-bar" role="status" aria-live="polite" hidden><span class="developer-notice-line"><b>Lưu ý:</b> <span id="developer-notice-summary"></span></span><button id="developer-notice-more" class="small" type="button">Xem thêm</button></div>
+
+      <div id="client-warning" class="client-warning" style="display:none"></div>
+
+      <main id="main"></main>
+
+      <div id="toasts" class="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+
+      <div id="modal-root"></div>
+      <dialog id="developer-notice-dialog" aria-labelledby="developer-notice-title">
+        <h2 id="developer-notice-title">Thông báo</h2>
+        <p id="developer-notice-date" class="muted" hidden></p>
+        <div id="developer-notice-message" class="developer-notice-message"></div>
+        <div class="dialog-actions"><button type="button" class="ghost" data-close>Đóng</button></div>
+      </dialog>
+
+      <dialog id="add-account-dialog">
+        <form id="add-account-form">
+          <div class="account-dialog-head">
+            <div class="account-dialog-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>
+            </div>
+            <div>
+              <h2 id="add-account-title">Thêm Tài khoản</h2>
+              <p class="account-dialog-subtitle">Kết nối tài khoản Discord của bạn vào một không gian làm việc cô lập và an toàn.</p>
+            </div>
+            <span class="account-dialog-status"><i></i> Sẵn sàng</span>
+          </div>
+
+          <div class="account-dialog-progress" aria-label="Các bước thêm tài khoản">
+            <span class="active"><b>1</b> Chọn tài khoản</span><i></i><span><b>2</b> Xác minh</span><i></i><span><b>3</b> Bắt đầu</span>
+          </div>
+
+          <div class="account-dialog-grid">
+            <aside class="account-dialog-aside">
+              <div class="account-aside-art"><span>✦</span><span>◈</span><span>·</span></div>
+              <h3>Quản lý tập trung</h3>
+              <p>Mỗi tài khoản được tách biệt với hồ sơ, kết nối và lịch sử nhiệm vụ riêng.</p>
+              <ul>
+                <li><span>✓</span> Phiên Discord cô lập</li>
+                <li><span>✓</span> Lưu trữ cục bộ và mã hóa</li>
+                <li><span>✓</span> Công cụ chẩn đoán và sửa lỗi</li>
+              </ul>
+              <div class="account-aside-note"><span>⌁</span><span>Bạn có thể sử dụng tài khoản đang đăng nhập trên máy tính chỉ với một cú nhấp chuột.</span></div>
+            </aside>
+            <div class="account-dialog-main">
+
+          <div id="session-picker" class="session-picker-box">
+            <div class="session-picker-head">
+              <div class="session-head-info">
+                <span class="session-head-badge">Phiên trên PC</span>
+                <p class="section-label">Tài khoản Discord tìm thấy trên máy tính:</p>
+              </div>
+              <div class="session-picker-actions">
+                <button type="button" class="primary small" id="session-add-all" style="display:none">
+                  <span>Thêm tất cả</span>
+                </button>
+                <button type="button" class="ghost small reload-control" id="session-refresh" title="Làm mới danh sách" aria-label="Làm mới danh sách">
+                  <i class="i-reload" aria-hidden="true"></i><span>Quét lại</span>
+                </button>
+              </div>
+            </div>
+            <div id="session-list" class="session-cards-wrap"></div>
+            <p id="session-empty" class="session-empty" style="display:none">Không tìm thấy tài khoản Discord nào đang đăng nhập trên máy tính này.</p>
+          </div>
+
+          <p class="section-label" id="account-login-label">Hoặc đăng nhập bằng tài khoản khác:</p>
+
+          <div class="method-toggle" id="method-toggle">
+            <button type="button" class="method-btn active" data-method="manual">QR / Mật khẩu / 2FA</button>
+            <button type="button" class="method-btn" data-method="credentials">Email + Mật khẩu</button>
+            <button type="button" class="method-btn" data-method="token">Token</button>
+          </div>
+
+          <div class="add-auth-panel">
+            <div class="auth-fields" id="auth-credentials" style="display:none">
+              <label>
+                <span class="auth-label">Email</span>
+                <input name="username" placeholder="Email" autocomplete="email" />
+              </label>
+              <label>
+                <span class="auth-label">Mật khẩu</span>
+                <input name="password" placeholder="Mật khẩu" type="password" autocomplete="current-password" />
+              </label>
+            </div>
+
+            <div class="auth-fields" id="auth-token" style="display:none">
+              <label>
+                <span class="auth-label">Discord Token</span>
+                <input name="token" id="input-token-field" placeholder="Dán Token của bạn vào đây..." autocomplete="off" spellcheck="false" />
+              </label>
+              <div id="token-loading" style="display:none; margin-top:8px; font-size:12px; color:var(--text-dim); align-items:center; gap:6px;">
+                <span>⏳ Đang tải thông tin người dùng và ảnh đại diện Discord…</span>
+              </div>
+              <div id="token-preview" style="display:none; margin-top:12px; padding:12px 14px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.08); border-radius:8px; align-items:center; gap:12px;">
+                <img id="token-preview-avatar" src="" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid #5865F2; background:var(--surface);" alt="Ảnh đại diện" />
+                <div style="flex:1; min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <b id="token-preview-name" style="font-size:14px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></b>
+                    <span id="token-preview-badge" style="font-size:10px; padding:2px 6px; border-radius:4px; background:rgba(35, 165, 90, 0.2); color:#23a55a; font-weight:600;">Đang hoạt động</span>
+                  </div>
+                  <div id="token-preview-id" style="font-size:11px; color:var(--text-dim); margin-top:2px;"></div>
+                </div>
+              </div>
+              <div id="token-error" style="display:none; margin-top:8px; font-size:12px; color:#ed4245; font-weight:500;"></div>
+            </div>
+
+            <div id="auth-manual" class="auth-guided-card">
+              <strong>Đăng nhập bằng Mã QR, Mật khẩu và xác thực 2FA</strong>
+              <p>Cửa sổ Discord cô lập sẽ tự động mở và hiện lên trên cùng. Bạn có thể quét mã QR bằng điện thoại, nhập email/mật khẩu và hoàn tất xác thực 2FA/TOTP trực tiếp trong Discord một cách an toàn. Không có mật khẩu nào được lưu lại.</p>
+            </div>
+            <label class="add-group-row">
+              <span class="auth-label">Nhóm tài khoản (tùy chọn)</span>
+              <input name="group" id="input-group-field" placeholder="VD: Tài khoản chính, Tài khoản phụ..." maxlength="40" list="existing-groups-list" autocomplete="off" />
+              <datalist id="existing-groups-list"></datalist>
+            </label>
+          </div>
+
+          <div class="dialog-actions">
+            <button type="button" class="ghost" data-close>Hủy</button>
+            <button type="submit" class="primary">Mở Đăng nhập Discord</button>
+          </div>
+            </div>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="settings-dialog" aria-labelledby="settings-title">
+        <h2 id="settings-title">Cài đặt</h2>
+        <p id="settings-profile" class="settings-profile" hidden></p>
+        <nav class="settings-tabs" role="tablist" aria-label="Danh mục cài đặt">
+          <button id="settings-tab-global" type="button" role="tab" aria-controls="settings-global" aria-selected="false" tabindex="-1">CÀI ĐẶT CHUNG</button>
+          <button id="settings-tab-quests" type="button" role="tab" aria-controls="settings-quests" aria-selected="true">CÀI ĐẶT NHIỆM VỤ MẶC ĐỊNH</button>
+          <button id="settings-tab-badges" type="button" role="tab" aria-controls="settings-badges" aria-selected="false" tabindex="-1">CÀY HUY HIỆU</button>
+
+        </nav>
+        <div class="settings-body">
+          <section id="settings-global" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-global" hidden>
+          <label class="switch row">
+            <input type="checkbox" id="set-startup" />
+            <span class="track"></span>
+              <span class="switch-text"><b>Khởi chạy cùng hệ thống</b>
+              <em>Tự động mở Nexus Utility khi khởi động máy tính.</em></span>
+          </label>
+          <label class="switch row">
+            <input type="checkbox" id="set-start-minimized" />
+            <span class="track"></span>
+              <span class="switch-text"><b>Khởi chạy ẩn</b>
+              <em>Mở ứng dụng ở chế độ thu nhỏ im lặng khi khởi động.</em></span>
+          </label>
+          <label class="switch row">
+            <input type="checkbox" id="set-notifications" />
+            <span class="track"></span>
+              <span class="switch-text"><b>Thông báo trên màn hình</b>
+              <em>Hiển thị thông báo khi nhiệm vụ hoàn tất hoặc tạm dừng do giới hạn tốc độ / CAPTCHA.</em></span>
+          </label>
+          <label class="setting-inline-row" for="set-quest-interval">
+            <span class="switch-text"><b>Tần suất tự động kiểm tra nhiệm vụ</b>
+              <em>Chọn khoảng thời gian quét nhiệm vụ mới trên các tài khoản đang mở.</em></span>
+            <select id="set-quest-interval">
+              <option value="manual">Thủ công (Khuyến nghị)</option>
+              <option value="30m">Mỗi 30 phút</option>
+              <option value="1h">Mỗi giờ</option>
+              <option value="24h">Mỗi ngày</option>
+            </select>
+          </label>
+          <label class="switch row">
+            <input type="checkbox" id="set-automatic-errors" />
+            <span class="track"></span>
+            <span class="switch-text"><b>Tự động gửi báo cáo lỗi kỹ thuật</b>
+              <em>Gửi báo cáo ẩn danh giúp chúng tôi khắc phục sự cố. Bạn có thể tắt bất cứ lúc nào.</em></span>
+          </label>
+          <div class="settings-vpn-box" style="margin-top:14px; padding:14px; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <b style="display:block; font-size:13px;">VPN Chia luồng (Split Tunneling)</b>
+              <span style="font-size:12px; color:var(--text-dim);">Xem đường dẫn tệp .exe cần thiết và hướng dẫn cấu hình VPN để giữ ping ổn định khi chơi game.</span>
+            </div>
+            <button type="button" class="primary small" id="btn-settings-vpn-guide" style="white-space:nowrap;">Mở Hướng dẫn</button>
+          </div>
+          <div class="settings-updates" id="settings-updates">
+            <div class="settings-updates-head">
+              <div class="settings-updates-title">
+                <span class="settings-paths-kicker">PHIÊN BẢN &amp; CẬP NHẬT</span>
+                <h3>Cập nhật ứng dụng</h3>
+              </div>
+              <span class="settings-version-pill" id="settings-app-version">Phiên bản —</span>
+            </div>
+            <div class="settings-updates-status-row">
+              <div class="settings-updates-info">
+                <strong id="settings-update-status">Đang đọc trạng thái cập nhật…</strong>
+                <span id="settings-update-detail" class="settings-update-detail" hidden></span>
+                <div id="settings-update-progress" class="settings-update-progress" hidden>
+                  <div class="update-progress-track"><div class="update-progress-fill" id="settings-update-progress-fill" style="width:0%"></div></div>
+                  <span id="settings-update-progress-text" class="update-progress-text">0%</span>
+                </div>
+              </div>
+              <div class="settings-updates-actions">
+                <button type="button" class="ghost small" id="btn-check-update">Kiểm tra cập nhật</button>
+                <button type="button" class="primary small" id="btn-download-update" hidden>Tải xuống</button>
+                <button type="button" class="primary small" id="btn-restart-update" hidden>Cài đặt &amp; Khởi động lại</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-paths" id="settings-paths">
+            <div class="settings-paths-head">
+              <span class="settings-paths-kicker">ĐƯỜNG DẪN TỆP EXE &amp; DỮ LIỆU</span>
+              <h3>Vị trí ứng dụng và dữ liệu</h3>
+              <p>Các đường dẫn cần thiết cho VPN Split Tunneling, sao lưu và khắc phục sự cố.</p>
+            </div>
+            <div class="path-row">
+              <div class="path-meta"><span class="path-label">Nexus Utility.exe</span><span class="path-desc">Ứng dụng chính</span></div>
+              <div class="path-value"><code id="path-app-exe">Đang đọc…</code><span class="path-actions"><button type="button" class="ghost small" data-path-copy="path-app-exe">Sao chép</button><button type="button" class="ghost small" data-path-open="path-app-exe">Mở thư mục</button></span></div>
+            </div>
+            <div class="path-row">
+              <div class="path-meta"><span class="path-label">Thư mục ứng dụng</span><span class="path-desc">Thư mục chứa tệp EXE</span></div>
+              <div class="path-value"><code id="path-app-dir">Đang đọc…</code><span class="path-actions"><button type="button" class="ghost small" data-path-copy="path-app-dir">Sao chép</button><button type="button" class="ghost small" data-path-open="path-app-dir">Mở thư mục</button></span></div>
+            </div>
+            <div class="path-row">
+              <div class="path-meta"><span class="path-label">Thư mục dữ liệu</span><span class="path-desc">Dữ liệu tài khoản và bộ nhớ đệm</span></div>
+              <div class="path-value"><code id="path-data-dir">Đang đọc…</code><span class="path-actions"><button type="button" class="ghost small" data-path-copy="path-data-dir">Sao chép</button><button type="button" class="ghost small" data-path-open="path-data-dir">Mở thư mục</button></span></div>
+            </div>
+            <div class="path-row">
+              <div class="path-meta"><span class="path-label">DiscordCanary.exe</span><span class="path-desc">Tệp cần thêm vào VPN Split Tunneling</span></div>
+              <div class="path-value"><code id="path-discord-exe">Đang đọc…</code><span class="path-actions"><button type="button" class="ghost small" data-path-copy="path-discord-exe">Sao chép</button><button type="button" class="ghost small" data-path-open="path-discord-exe">Mở thư mục</button></span></div>
+            </div>
+          </div>
+          </section>
+          <section id="settings-quests" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-quests">
+          <div id="settings-override" class="settings-override" hidden>
+            <label class="switch row"><input type="checkbox" id="set-quest-override"><span class="track"></span><span class="switch-text"><b>Sử dụng cài đặt nhiệm vụ riêng</b></span></label>
+            <p>Bật tùy chọn này sẽ ghi đè cài đặt nhiệm vụ mặc định cho hồ sơ này.</p>
+          </div>
+          <fieldset id="quest-settings-fields" aria-label="Cài đặt nhiệm vụ">
+          <label class="switch row">
+            <input type="checkbox" id="set-orb-only" checked />
+            <span class="track"></span>
+            <span class="switch-text"><b>Chỉ nhiệm vụ thưởng Orb</b>
+              <em>Chỉ hiển thị và xếp hàng các nhiệm vụ có phần thưởng là Orb.</em></span>
+          </label>
+          <label class="switch row">
+            <input type="checkbox" id="set-queue-on-launch" />
+            <span class="track"></span>
+            <span class="switch-text"><b>Xếp hàng tất cả nhiệm vụ khi khởi chạy</b>
+              <em>Tự động bắt đầu xếp hàng nhiệm vụ khi tài khoản kết nối.</em></span>
+          </label>
+          <label class="switch row">
+            <input type="checkbox" id="set-auto-queue-new" />
+            <span class="track"></span>
+            <span class="switch-text"><b>Tự động xếp hàng nhiệm vụ mới</b>
+              <em>Tự động thêm vào hàng đợi khi Discord phát hành nhiệm vụ mới.</em></span>
+          </label>
+          <label class="switch row">
+            <input type="checkbox" id="set-auto-claim" />
+            <span class="track"></span>
+            <span class="switch-text"><b>Tự động nhận phần thưởng đã hoàn thành</b>
+              <em>Tự động thu thập phần thưởng đã hoàn thành nhưng chưa nhận. Nếu yêu cầu CAPTCHA, bạn có thể giải thủ công trong cửa sổ Discord.</em></span>
+          </label>
+
+          <div class="setting-block">
+            <b>Thứ tự ưu tiên xếp hàng nhiệm vụ:</b>
+            <em>Kéo thả để sắp xếp. Quy tắc ở trên cùng có độ ưu tiên cao nhất.</em>
+            <ol class="rank-list" id="queue-order"></ol>
+          </div>
+          </fieldset>
+          </section>
+          <section id="settings-badges" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-badges" hidden>
+            <div id="badge-settings-override" class="settings-override" hidden>
+              <label class="switch row"><input type="checkbox" id="set-badge-override" aria-describedby="badge-override-help"><span class="track"></span><span class="switch-text"><b>Sử dụng cài đặt huy hiệu riêng</b></span></label>
+              <p id="badge-override-help">Khi tắt, hồ sơ này sẽ dùng cài đặt mặc định bao gồm danh sách huy hiệu được bật. Bật lại để khôi phục các lựa chọn của bạn.</p>
+            </div>
+            <fieldset id="badge-settings-fields" aria-label="Cài đặt huy hiệu">
+              <label class="switch row">
+                <input type="checkbox" id="set-badge-variety" />
+                <span class="track"></span>
+                <span class="switch-text"><b>Đa dạng Trò chơi</b><em id="badge-variety-inherited" hidden>Đang dùng cài đặt mặc định cho huy hiệu này.</em></span>
+              </label>
+              <label class="switch row">
+                <input type="checkbox" id="set-badge-time" />
+                <span class="track"></span>
+                <span class="switch-text"><b>Thời gian Chơi game</b><em id="badge-time-inherited" hidden>Đang dùng cài đặt mặc định cho huy hiệu này.</em></span>
+              </label>
+            </fieldset>
+            <p id="badge-settings-analytics" class="badge-settings-intro">Huy hiệu Đa dạng Trò chơi yêu cầu tính năng cá nhân hóa của Discord. Bật cày huy hiệu sẽ cho phép phân tích hoạt động trên hồ sơ riêng này và vẫn giữ trạng thái bật sau khi dừng. Nhiệm vụ và trò chơi thật luôn được ưu tiên.</p>
+            <p id="badge-settings-platform" class="badge-settings-intro" hidden>Tính năng cày huy hiệu khả dụng trên Windows và Linux.</p>
+          </section>
+
+        </div>
+        <p id="settings-feedback" class="settings-feedback" role="status" aria-live="polite" hidden></p>
+        <div class="dialog-actions">
+          <span class="spacer"></span>
+          <button type="button" class="primary" data-close>Xong</button>
+        </div>
+      </dialog>
+
+      <dialog id="vpn-guide-dialog" aria-labelledby="vpn-guide-title">
+        <div class="vpn-guide-container">
+          <header class="vpn-guide-header">
+            <div class="vpn-title-row">
+              <svg class="vpn-title-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20M12 2a14.5 14.5 0 0 1 0 20M2 12h20"></path>
+              </svg>
+              <h2 id="vpn-guide-title" style="margin:0">Hướng dẫn VPN Split Tunneling</h2>
+              <span class="vpn-badge">Split Tunneling</span>
+            </div>
+            <p class="dialog-lead">
+              Để không bị tăng ping khi chơi game (Valorant, CS2, LoL, v.v.) và chỉ chạy nhiệm vụ qua VPN, hãy cấu hình <strong>Chia luồng (Split Tunneling)</strong> trong ứng dụng VPN của bạn để chỉ định tuyến hai chương trình dưới đây qua VPN.
+            </p>
+          </header>
+
+          <div class="vpn-status-card" id="vpn-status-card">
+            <div class="vpn-status-meta">
+              <span class="vpn-section-label" style="margin:0">Kiểm tra Kết nối &amp; Quốc gia</span>
+              <strong id="vpn-ip-summary">Chưa kiểm tra</strong>
+              <span id="vpn-ip-hint" class="vpn-desc">Kiểm tra xem VPN có đang hoạt động hay không và bạn đang hiển thị ở quốc gia nào.</span>
+            </div>
+            <button type="button" class="primary small" id="vpn-check-ip">Kiểm tra Kết nối</button>
+          </div>
+
+          <div class="vpn-exe-section">
+            <div class="vpn-section-label">2 Đường dẫn tệp cần thêm vào ứng dụng VPN:</div>
+            
+            <div class="vpn-exe-card">
+              <div class="vpn-exe-top">
+                <div class="vpn-exe-info">
+                  <span class="vpn-tag app-tag">1. Ứng dụng chính</span>
+                  <strong>Nexus Utility.exe</strong>
+                  <span class="vpn-desc">Trình quản lý nhiệm vụ và giao diện người dùng</span>
+                </div>
+                <div class="vpn-exe-actions">
+                  <button type="button" class="vpn-copy-btn primary small" id="vpn-copy-app" data-target="vpn-path-app">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <span>Sao chép đường dẫn</span>
+                  </button>
+                  <button type="button" class="vpn-open-btn ghost small" id="vpn-open-app" title="Hiển thị tệp trong Windows Explorer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+                    <span>Mở thư mục</span>
+                  </button>
+                </div>
+              </div>
+              <div class="vpn-path-box">
+                <code id="vpn-path-app">Đang tải...</code>
+              </div>
+            </div>
+
+            <div class="vpn-exe-card">
+              <div class="vpn-exe-top">
+                <div class="vpn-exe-info">
+                  <span class="vpn-tag discord-tag">2. Trình khách Discord</span>
+                  <strong>DiscordCanary.exe</strong>
+                  <span class="vpn-desc">Trình khách cô lập chạy nhiệm vụ và mô phỏng phát trực tiếp</span>
+                </div>
+                <div class="vpn-exe-actions">
+                  <button type="button" class="vpn-copy-btn primary small" id="vpn-copy-discord" data-target="vpn-path-discord">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <span>Sao chép đường dẫn</span>
+                  </button>
+                  <button type="button" class="vpn-open-btn ghost small" id="vpn-open-discord" title="Hiển thị tệp trong Windows Explorer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+                    <span>Mở thư mục</span>
+                  </button>
+                </div>
+              </div>
+              <div class="vpn-path-box">
+                <code id="vpn-path-discord">Đang tải...</code>
+              </div>
+            </div>
+          </div>
+
+          <div class="vpn-instructions-section">
+            <div class="vpn-section-label">Cách cấu hình trên các VPN phổ biến:</div>
+            <div class="vpn-tabs-nav">
+              <button type="button" class="vpn-tab-btn active" data-vtab="kaspersky">Kaspersky VPN</button>
+              <button type="button" class="vpn-tab-btn" data-vtab="proton">ProtonVPN</button>
+              <button type="button" class="vpn-tab-btn" data-vtab="nord">NordVPN</button>
+              <button type="button" class="vpn-tab-btn" data-vtab="other">Cloudflare WARP / Khác</button>
+            </div>
+
+            <div class="vpn-tab-content active" id="vtab-kaspersky">
+              <ol class="vpn-steps-list">
+                <li>Mở ứng dụng <strong>Kaspersky VPN</strong> và nhấp vào biểu tượng <strong>Cài đặt (Bánh răng)</strong> ở góc dưới bên trái.</li>
+                <li>Tìm và mở mục <strong>Split Tunneling (Chia luồng)</strong> trong menu.</li>
+                <li>Chọn tùy chọn <strong>"Chỉ các ứng dụng được chọn mới dùng VPN"</strong>.</li>
+                <li>Nhấn nút <strong>"Thêm ứng dụng"</strong>, dán đường dẫn của <strong>Nexus Utility.exe</strong> và <strong>DiscordCanary.exe</strong> đã sao chép bằng nút <code>Sao chép đường dẫn</code> ở trên rồi thêm vào.</li>
+                <li>Hoàn tất! Giờ đây các trò chơi của bạn sẽ dùng mạng trực tiếp không tăng ping, trong khi Nexus Utility hoàn thành nhiệm vụ qua VPN.</li>
+              </ol>
+            </div>
+
+            <div class="vpn-tab-content" id="vtab-proton" style="display:none">
+              <ol class="vpn-steps-list">
+                <li>Trong ứng dụng <strong>ProtonVPN</strong>, mở menu góc trên bên trái và vào <strong>Cài đặt (Settings)</strong> &gt; <strong>Nâng cao (Advanced)</strong>.</li>
+                <li>Bật tính năng <strong>Split Tunneling</strong>.</li>
+                <li>Chọn chế độ <strong>"Only include apps" (Chỉ bao gồm các ứng dụng này)</strong>.</li>
+                <li>Chọn <strong>"Add App"</strong> &gt; <strong>"Browse"</strong> để thêm hai tệp .exe đã sao chép ở trên.</li>
+                <li>Kết nối đến quốc gia mong muốn; chỉ riêng Nexus Utility sẽ hiển thị ở quốc gia đó!</li>
+              </ol>
+            </div>
+
+            <div class="vpn-tab-content" id="vtab-nord" style="display:none">
+              <ol class="vpn-steps-list">
+                <li>Trong cài đặt <strong>NordVPN</strong>, nhấp vào mục <strong>Split Tunneling</strong> ở menu bên trái.</li>
+                <li>Bật tính năng này lên và chọn <strong>"Enable VPN for selected apps only"</strong>.</li>
+                <li>Nhấp vào nút <strong>"Add apps"</strong> và thêm cả hai tệp thực thi đã sao chép ở trên.</li>
+              </ol>
+            </div>
+
+            <div class="vpn-tab-content" id="vtab-other" style="display:none">
+              <ol class="vpn-steps-list">
+                <li>Tìm tùy chọn <strong>Split Tunneling</strong>, <strong>Chia luồng VPN</strong> hoặc <strong>Định tuyến theo ứng dụng</strong> trong cài đặt VPN của bạn.</li>
+                <li>Đặt chế độ thành <strong>"Exclusive / Chỉ áp dụng cho ứng dụng được chọn"</strong>.</li>
+                <li>Thêm đường dẫn của <strong>Nexus Utility.exe</strong> và <strong>DiscordCanary.exe</strong> ở trên vào danh sách.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="dialog-actions">
+            <button type="button" class="ghost" data-close>Đóng</button>
+          </div>
+        </div>
+      </dialog>
+
+      <div id="account-view-parking" hidden>
+      <section id="nitro-view" class="nitro-view workspace-surface" aria-labelledby="nitro-view-title" hidden>
+        <header class="nitro-view-heading workspace-header"><div class="workspace-heading"><span class="workspace-heading-icon"><img src="assets/discord-nitro.svg" alt=""/></span><div><h2 id="nitro-view-title">Đổi Nitro</h2><p>Dùng Orbs của bạn để đổi tín dụng Nitro.</p></div></div><div class="workspace-header-actions"><button type="button" class="ghost small" id="nitro-open-discord-shop" disabled>Mở Cửa hàng Discord</button></div></header>
+        <div id="nitro-body">
+          <p id="nitro-rate" class="nitro-message" role="status" hidden></p>
+          <div id="nitro-picker" class="nitro-credit-layout">
+            <section class="nitro-amount-panel">
+              <div class="nitro-panel-header">
+                <h3>Chọn gói tín dụng</h3>
+                <span class="nitro-unit-hint" id="nitro-unit-hint">1 Gói = 3 Ngày (Đang tải giá…)</span>
+              </div>
+              <div class="nitro-presets" id="nitro-presets">
+                <button type="button" class="nitro-preset-btn" data-packs="1">3 Ngày (1 Gói)</button>
+                <button type="button" class="nitro-preset-btn" data-packs="3">9 Ngày (3 Gói)</button>
+                <button type="button" class="nitro-preset-btn" data-packs="10">30 Ngày (1 Tháng)</button>
+                <button type="button" class="nitro-preset-btn" data-packs="30">90 Ngày (3 Tháng)</button>
+                <button type="button" class="nitro-preset-btn active-max" data-packs="max" id="nitro-preset-max">Tối đa</button>
+              </div>
+              <div class="nitro-stepper-row">
+                <button type="button" class="ghost small nitro-step-btn" id="nitro-step-less" aria-label="Giảm 3 ngày">− 3 ngày</button>
+                <div class="slider-wrap" id="nitro-slider-wrap">
+                  <div class="slider-track"><div class="slider-fill" id="nitro-fill"></div></div>
+                  <input type="range" id="nitro-slider" min="1" max="30" value="1" step="1"
+                         aria-label="Số gói Nitro muốn đổi" />
+                  <div class="slider-knob" id="nitro-knob"></div>
+                </div>
+                <button type="button" class="ghost small nitro-step-btn" id="nitro-step-more" aria-label="Tăng 3 ngày">+ 3 ngày</button>
+              </div>
+              <div class="nitro-progress-box">
+                <div class="nitro-progress-bar"><div class="nitro-progress-fill" id="nitro-progress-fill"></div></div>
+                <p class="nitro-after" id="nitro-after"></p>
+              </div>
+            </section>
+            <aside class="nitro-order-summary">
+              <h3>Tóm tắt quy đổi</h3>
+              <div class="nitro-summary">
+                <strong id="nitro-days" class="gradient-text">3 ngày Nitro</strong>
+                <span id="nitro-cost">—</span>
+                <span id="nitro-packs-count" class="nitro-packs-sub">1 Gói</span>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div class="nitro-view-actions workspace-footer">
+          <p class="workspace-action-note" id="nitro-warning">Orbs sẽ bị trừ ngay lập tức. Mỗi gói là một giao dịch riêng biệt.</p>
+          <button type="button" class="nitro" id="nitro-confirm">Đổi Nitro</button>
+        </div>
+      </section>
+      </div>
+
+      <!-- Hộp thoại confirm() tùy chỉnh: hộp thoại mặc định của Windows không đồng bộ với giao diện ứng dụng. -->
+      <dialog id="confirm-dialog">
+        <h2 id="confirm-title">Bạn có chắc chắn không?</h2>
+        <div id="confirm-body"></div>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="confirm-cancel">Hủy</button>
+          <span class="spacer"></span>
+          <button type="button" class="primary" id="confirm-ok">Xác nhận</button>
+        </div>
+      </dialog>
+    </div>
+
+    <dialog id="global-quests-dialog" class="gq-dialog" aria-labelledby="gq-title">
+      <header class="gq-header">
+        <div class="gq-header-left">
+          <span class="gq-eyebrow">api.discordquest.com · Phân bổ theo quốc gia</span>
+          <h2 id="gq-title">Nhiệm vụ Toàn cầu &amp; Khu vực VPN</h2>
+          <p id="gq-meta" class="gq-meta">Chưa tải</p>
+        </div>
+        <div class="gq-header-actions">
+          <button type="button" class="ghost small" id="gq-open-vpn">Hướng dẫn VPN</button>
+          <button type="button" class="primary small" id="gq-refresh">Làm mới</button>
+          <button type="button" class="ghost small" data-close>Đóng</button>
+        </div>
+      </header>
+      <div class="gq-scroll">
+        <div id="gq-my-country" class="gq-my-country" role="status" aria-live="polite">
+          <div class="gq-my-left">
+            <span class="gq-my-dot" aria-hidden="true"></span>
+            <span class="gq-my-label">Đang xác định quốc gia kết nối…</span>
+          </div>
+          <div class="gq-my-actions">
+            <button type="button" class="ghost small" id="gq-my-filter" hidden>Lọc quốc gia này</button>
+            <button type="button" class="ghost small" id="gq-my-refresh">Làm mới quốc gia</button>
+          </div>
+        </div>
+        <section id="gq-intel" class="gq-intel" aria-label="Thống kê nhiệm vụ Discord và phân bổ khu vực">
+          <div class="gq-intel-head">
+            <div>
+              <span class="gq-intel-pill"><span class="gq-live-dot" aria-hidden="true"></span> TỔNG QUAN</span>
+              <h3>Thống kê Nhiệm vụ Discord &amp; Phân bổ Khu vực</h3>
+              <p id="gq-intel-sub" class="gq-intel-sub">Thống kê trực tiếp theo khu vực, trạng thái giới hạn và loại hoạt động của các nhiệm vụ đang phát hành.</p>
+            </div>
+            <button type="button" class="ghost small gq-intel-toggle" id="gq-intel-toggle" aria-expanded="true">Ẩn bảng ▴</button>
+          </div>
+          <div id="gq-intel-body" class="gq-intel-body"></div>
+        </section>
+        <div class="gq-toolbar">
+          <input id="gq-search" type="search" placeholder="Tìm tên trò chơi, nhiệm vụ hoặc nhà phát hành…" aria-label="Tìm kiếm nhiệm vụ toàn cầu" />
+          <div class="gq-mode-tabs" role="group" aria-label="Bộ lọc nhiệm vụ toàn cầu">
+            <button type="button" class="gq-mode-btn active" data-gq-mode="active">Đang diễn ra</button>
+            <button type="button" class="gq-mode-btn" data-gq-mode="all">Tất cả</button>
+            <button type="button" class="gq-mode-btn" data-gq-mode="expired">Đã hết hạn</button>
+            <button type="button" class="gq-mode-btn" data-gq-mode="video">Video Trailer</button>
+            <button type="button" class="gq-mode-btn" data-gq-mode="orb">Chỉ Orb</button>
+            <button type="button" class="gq-mode-btn" data-gq-mode="todo">Chưa làm</button>
+            <button type="button" class="gq-mode-btn" data-gq-mode="done">Đã làm</button>
+          </div>
+        </div>
+        <div id="gq-regions" class="gq-regions" aria-label="Mật độ theo quốc gia"></div>
+        <div id="gq-status" class="gq-status" role="status" aria-live="polite" hidden></div>
+        <div id="gq-grid" class="gq-grid"></div>
+      </div>
+    </dialog>
+
+    <dialog id="group-dialog" class="group-dialog" aria-labelledby="group-dialog-title">
+      <form id="group-dialog-form">
+        <h2 id="group-dialog-title">Chỉnh sửa Nhóm tài khoản</h2>
+        <p id="group-dialog-account" class="muted"></p>
+        <label class="add-group-row">
+          <span class="auth-label">Tên nhóm (để trống để xóa khỏi nhóm)</span>
+          <input id="group-dialog-input" type="text" maxlength="40" placeholder="VD: Tài khoản chính, Tài khoản phụ..." list="existing-groups-list" autocomplete="off" />
+        </label>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="group-dialog-clear">Xóa khỏi nhóm</button>
+          <span class="spacer"></span>
+          <button type="button" class="ghost" data-close>Hủy</button>
+          <button type="submit" class="primary">Lưu</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="health-dialog" aria-labelledby="health-title"><h2 id="health-title" data-i18n="diagnostics">Kiểm tra khởi động</h2>
+      <div id="health-results" class="health-results" role="status" aria-live="polite"></div>
+      <div class="dialog-actions"><button type="button" class="ghost" data-close data-i18n="close">Đóng</button><button type="button" class="primary" id="health-repair" data-i18n="repair">Khởi động lại tài khoản này</button></div></dialog>
+    <dialog id="run-summary-dialog" aria-labelledby="run-summary-title"><h2 id="run-summary-title" data-i18n="summary">Tóm tắt tiến trình</h2><p id="run-summary-body" role="status"></p><div class="dialog-actions"><button type="button" class="primary" data-close data-i18n="close">Đóng</button></div></dialog>
+    <dialog id="discord-gate-dialog" class="discord-gate-dialog" aria-labelledby="discord-gate-title">
+      <div class="discord-gate-head">
+        <div class="discord-gate-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.8 5.3a18 18 0 0 0-4.5-1.4l-.6 1.2a16.7 16.7 0 0 0-5.4 0l-.6-1.2A18 18 0 0 0 4.2 5.3 18.3 18.3 0 0 0 1 17.6a18.8 18.8 0 0 0 5.5 2.8c.5-.6.9-1.3 1.2-2a11 11 0 0 1-1.8-.9l.4-.3a14.6 14.6 0 0 0 11.4 0l.4.3c-.6.4-1.2.7-1.8.9.3.7.7 1.4 1.2 2a18.8 18.8 0 0 0 5.5-2.8c.5-4.3-.9-8.5-3.2-12.3ZM8.4 15c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2c0 1.1-.8 2-1.8 2Zm7.2 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>
+        </div>
+        <div class="discord-gate-heading">
+          <span class="discord-gate-eyebrow">NEXUS UTILITY · CỘNG ĐỒNG DISCORD</span>
+          <h2 id="discord-gate-title">Tham gia Discord để mở khóa tính năng</h2>
+        </div>
+      </div>
+      <p id="discord-gate-desc" class="discord-gate-desc">Tính năng này yêu cầu tài khoản Discord của bạn tham gia máy chủ cộng đồng Nexus Utility.</p>
+      <div class="discord-gate-invite-row">
+        <code id="discord-gate-invite-url">https://discord.com/invite/DWFjKmMDrG</code>
+        <button type="button" class="ghost small" id="discord-gate-copy">Sao chép link</button>
+      </div>
+      <div id="discord-gate-status" class="discord-gate-status" role="status" aria-live="polite">Chưa xác nhận tư cách thành viên trong máy chủ Discord.</div>
+      <div class="dialog-actions discord-gate-actions">
+        <button type="button" class="ghost" id="discord-gate-close" data-close>Đóng</button>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" id="discord-gate-verify">Tôi đã tham gia · Kiểm tra lại</button>
+        <button type="button" class="primary discord-gate-join-btn" id="discord-gate-join" data-external-url="https://discord.com/invite/DWFjKmMDrG">Tham gia máy chủ Discord ↗</button>
+      </div>
+    </dialog>
+    <dialog id="account-tools-dialog" aria-labelledby="at-title">
+      <header class="at-header"><div><span class="at-eyebrow">Công cụ tài khoản</span><h2 id="at-title">Phần thưởng &amp; huy hiệu</h2><p id="at-account"></p></div><button id="at-close" class="ghost" type="button" aria-label="Đóng bảng phần thưởng">Đóng</button></header>
+      <section class="at-showcase" id="at-showcase" aria-label="Tài khoản Discord đang chọn">
+        <div class="at-showcase-banner" id="at-showcase-banner"></div>
+        <div class="at-showcase-body">
+          <div class="at-avatar-wrap" id="at-avatar-wrap">
+            <img id="at-avatar-img" alt="" hidden />
+            <span id="at-avatar-fallback">?</span>
+          </div>
+          <div class="at-showcase-info">
+            <div class="at-showcase-names">
+              <strong id="at-display-name">Chưa chọn tài khoản</strong>
+              <span id="at-username"></span>
+              <button type="button" class="at-id-pill" id="at-id-pill" hidden title="Sao chép ID người dùng">ID: —</button>
+            </div>
+            <div class="at-hero-badges" id="at-hero-badges" aria-label="Các huy hiệu đang sở hữu"></div>
+          </div>
+          <div class="at-hero-chips" id="at-hero-chips"></div>
+        </div>
+      </section>
+      <nav class="at-tabs" role="tablist" aria-label="Công cụ phần thưởng"><button id="at-tab-rewards" type="button" role="tab" data-at-tab="rewards" aria-controls="at-panel-rewards" aria-selected="true">Mã quà tặng</button><button id="at-tab-badges" type="button" role="tab" data-at-tab="badges" aria-controls="at-panel-badges" aria-selected="false" tabindex="-1">Quản lý huy hiệu</button></nav>
+      <section id="at-panel-rewards" class="at-panel" data-at-panel="rewards" role="tabpanel" aria-labelledby="at-tab-rewards"><div class="at-toolbar"><input id="at-search" type="search" placeholder="Tìm trò chơi hoặc nền tảng" aria-label="Tìm trong kho lưu trữ"><span id="at-code-count">0 mục</span><button id="at-sync" type="button" class="primary" data-operation>Lấy mã đã hoàn thành</button></div><div id="at-rewards-list"></div><p class="muted">Các mã được lưu trữ dưới dạng mã hóa trên máy tính này và sẽ tự động kiểm tra sau khi xác nhận nhận thưởng.</p></section>
+      <section id="at-panel-badges" class="at-panel" data-at-panel="badges" role="tabpanel" aria-labelledby="at-tab-badges" hidden><div class="at-badge-grid"><section><h3>HypeSquad</h3><p id="at-house-current" class="at-value">Không thể đọc trạng thái</p><label for="at-house-select">Chọn nhà</label><select id="at-house-select"><option value="0">Rời khỏi nhà HypeSquad</option><option value="1">Bravery</option><option value="2">Brilliance</option><option value="3">Balance</option></select><button id="at-house-review" type="button" data-operation>Xem trước thay đổi</button><p>Sẽ được áp dụng nếu Discord hỗ trợ tính năng này trên tài khoản của bạn. Không tốn Orbs.</p></section><section><h3>Huy hiệu Orbs</h3><p id="at-badge-price" class="at-value">Không thể xác minh giá</p><p id="at-orb-balance">Không thể đọc số dư</p><button id="at-badge-review" type="button" class="primary" data-operation>Xem trước giao dịch</button><p id="at-badge-note"></p></section></div><section id="at-balance-history" class="at-balance-history" aria-live="polite"><h3>Lịch sử số dư Orbs</h3><p id="at-balance-summary" class="muted">Lịch sử sẽ hiển thị tại đây khi số dư Discord được làm mới.</p><div id="at-balance-chart"></div><p class="muted">Biểu đồ hiển thị số dư ghi nhận tại thời điểm làm mới; không ước tính lượng Orbs đã kiếm hoặc đã chi tiêu.</p></section><section class="at-owned"><h3>Huy hiệu của tài khoản</h3><div id="at-owned-badges"></div><h3>Thao tác gần đây</h3><ol id="at-history" class="at-history"></ol></section></section>
+      <section id="at-confirm" class="at-confirm" aria-labelledby="at-confirm-title" hidden><h3 id="at-confirm-title">Xác nhận thao tác</h3><p id="at-confirm-body"></p><div><button id="at-confirm-cancel" type="button" class="ghost">Hủy bỏ</button><button id="at-confirm-commit" type="button" class="primary" data-operation>Xác nhận</button></div></section>
+      <footer class="at-footer"><p id="at-message" role="status" aria-live="polite"></p><div><span id="at-connection">Kho lưu trữ cục bộ</span> <button id="at-refresh" type="button" class="ghost" data-operation>Làm mới</button></div></footer>
+    </dialog>
+    <script src="account-tools.js"></script>
+    <script src="notices.js"></script>
+    <script src="../shared/questSettings.js"></script>
+    <script src="../shared/badgeDefinitions.js"></script>
+    <script src="../shared/badgeProgress.js"></script>
+    <script src="badge-farming.js"></script>
+    <script src="../shared/profileMakerColors.js"></script>
+    <script src="../shared/profileMakerPreferences.js"></script>
+    <script src="../shared/profileMakerNames.js"></script>
+    <script src="../shared/profileMakerPricing.js"></script>
+    <script src="../shared/profileMakerEffects.js"></script>
+    <script src="../shared/profileMakerShopColors.js"></script>
+    <script src="profile-maker.js"></script>
+
+    <script src="update-audio.js"></script>
+    <script src="../shared/logTools.js"></script>
+    <script src="../shared/languages.js"></script>
+    <script src="language-ui.js"></script>
+    <script src="feature-tools.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

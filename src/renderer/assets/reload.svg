@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g id="reload-arrow">
+    <path d="M4.659 10.033A7.6 7.6 0 0 1 19.021 9.092"/>
+    <path d="M14.864 7.37l4.157 1.722 1.722-4.157" transform="rotate(-12 19.021 9.092)"/>
+  </g>
+  <use href="#reload-arrow" transform="rotate(180 12 12)"/>
+</svg>
