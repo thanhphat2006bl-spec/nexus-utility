@@ -15,6 +15,7 @@ Options:
   --build-only          Run checks/tests and build the NSIS installer locally without publishing
   --skip-checks         Skip running check.cjs and tests (useful in CI after separate check/test steps)
   --draft               Publish the GitHub release as a draft
+  --title <text>        Custom release title (or set RELEASE_TITLE env var)
   --notes <text>        Custom release notes body
   --notes-file <path>   Read release notes body from a UTF-8 file
   -h, --help            Show this help message
@@ -27,6 +28,7 @@ function parseArgs(argv) {
     buildOnly: false,
     skipChecks: false,
     draft: false,
+    title: (process.env.RELEASE_TITLE || '').trim(),
     notes: '',
     help: false,
   };
@@ -41,6 +43,11 @@ function parseArgs(argv) {
       opts.skipChecks = true;
     } else if (arg === '--draft') {
       opts.draft = true;
+    } else if (arg === '--title') {
+      if (i + 1 >= argv.length) throw new Error('--title requires a value');
+      opts.title = argv[++i].trim();
+    } else if (arg.startsWith('--title=')) {
+      opts.title = arg.slice('--title='.length).trim();
     } else if (arg === '--notes') {
       if (i + 1 >= argv.length) throw new Error('--notes requires a value');
       opts.notes = argv[++i];
@@ -204,11 +211,11 @@ async function githubApi(token, apiPath, options = {}) {
   return res.status === 204 ? null : res.json();
 }
 
-async function ensureSingleDraftRelease(cfg, token, notes) {
+async function ensureSingleDraftRelease(cfg, token, opts) {
   const releases = await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases?per_page=100`);
   const matching = releases.filter(r => r.tag_name === cfg.tag || r.tag_name === cfg.version);
-  const title = `${cfg.productName} ${cfg.tag}`;
-  const body = notes || title;
+  const title = opts.title || `${cfg.productName} ${cfg.tag}`;
+  const body = opts.notes || title;
 
   if (matching.length > 1) {
     console.log(`[release] Found ${matching.length} releases for ${cfg.tag}; removing ${matching.length - 1} duplicate(s)...`);
@@ -281,7 +288,7 @@ async function publishWithToken(cfg, artifacts, opts, token) {
   const remoteBlockmapName = `${remoteExeName}.blockmap`;
 
   console.log(`[release] Preparing single GitHub release for ${cfg.tag} on ${cfg.owner}/${cfg.repo}...`);
-  const draftRelease = await ensureSingleDraftRelease(cfg, token, opts.notes);
+  const draftRelease = await ensureSingleDraftRelease(cfg, token, opts);
 
   const uploads = [
     { filePath: artifacts.exe, remoteName: remoteExeName, contentType: 'application/octet-stream' },
@@ -307,7 +314,8 @@ function publishWithGhCli(cfg, artifacts, opts) {
   const repoSlug = `${cfg.owner}/${cfg.repo}`;
   const remoteExeName = parseRemoteArtifactName(artifacts.latestYml, cfg.exeName);
   const remoteBlockmapName = `${remoteExeName}.blockmap`;
-  const notes = opts.notes || `${cfg.productName} ${cfg.tag}`;
+  const title = opts.title || `${cfg.productName} ${cfg.tag}`;
+  const notes = opts.notes || title;
 
   const view = spawnSync('gh', ['release', 'view', cfg.tag, '--repo', repoSlug], {
     stdio: 'ignore',
@@ -317,7 +325,7 @@ function publishWithGhCli(cfg, artifacts, opts) {
   if (view.error) throw view.error;
 
   if (view.status === 0) {
-    const editArgs = ['release', 'edit', cfg.tag, '--repo', repoSlug, '--title', `${cfg.productName} ${cfg.tag}`];
+    const editArgs = ['release', 'edit', cfg.tag, '--repo', repoSlug, '--title', title];
     if (opts.notes) editArgs.push('--notes', notes);
     if (opts.draft) editArgs.push('--draft');
     const editRes = spawnSync('gh', editArgs, { stdio: 'inherit', windowsHide: true });
@@ -328,7 +336,7 @@ function publishWithGhCli(cfg, artifacts, opts) {
     const createArgs = [
       'release', 'create', cfg.tag,
       '--repo', repoSlug,
-      '--title', `${cfg.productName} ${cfg.tag}`,
+      '--title', title,
       '--notes', notes,
       '--draft',
     ];
@@ -395,6 +403,7 @@ async function main() {
     console.log(`  Output dir:   ${cfg.outputDir}`);
     console.log(`  Artifacts:    ${cfg.exeName}, ${cfg.blockmapName}, ${cfg.latestYmlName}`);
     console.log(`  Mode:         ${opts.buildOnly ? 'build-only' : opts.draft ? 'draft release' : 'atomic single published release'}`);
+    console.log(`  Title:        ${opts.title || `${cfg.productName} ${cfg.tag}`}`);
     console.log(`  Custom notes: ${opts.notes ? 'yes' : 'no (default)'}`);
     console.log(`  GitHub auth:  ${authLabel}`);
     console.log('[release:dry-run] Checks & tests passed. No installer built and nothing uploaded.');

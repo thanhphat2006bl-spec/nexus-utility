@@ -33,6 +33,17 @@ jobs:
         run: npm test
 
       - name: Build and publish Windows NSIS installer (atomic single release)
-        run: node scripts/release.cjs --skip-checks
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+          $ver = $pkg.version
+          if ($ver -eq '1.0.1') {
+            $title = "Nexus Utility v1.0.1 Beta"
+            $notes = "Nexus Utility v1.0.1 Beta — UI refinements, Mixi Gaming & By ThanhPhat branding credit, and seamless auto-update from v1.0.0."
+          } else {
+            $title = "Nexus Utility v$ver"
+            $notes = "Nexus Utility v$ver Windows NSIS release."
+          }
+          node scripts/release.cjs --skip-checks --title "$title" --notes "$notes"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

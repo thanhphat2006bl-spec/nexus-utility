@@ -16,7 +16,7 @@
 
 <!-- Badges -->
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.0-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
+  <img src="https://img.shields.io/badge/version-1.0.1--beta-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/installer-Windows%20NSIS-f97316?style=for-the-badge&logo=electron&logoColor=white" alt="Windows NSIS" />
