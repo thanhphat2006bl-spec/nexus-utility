@@ -16,7 +16,7 @@ function installDiscordTraffic(window, http) {
     http = target;
     if (depth === 3 && typeof http[lazyGet] === "function") throw Object.assign(new Error("Discord request lazy target too deep"), { orbGuardReason: "native-http-too-deep" });
   }
-  const state = { version: 2, until: 0, blocked: null, failure: null, revision: 0 };
+  const state = { version: 2, until: 0, blocked: null, failure: null, revision: 0, consecutiveEnroll403: 0, lastEnroll: null };
   const reads = new Map();
   const cooling = new Map();
   const now = () => Date.now();
@@ -28,7 +28,9 @@ function installDiscordTraffic(window, http) {
     const path = url.pathname.replace(/^\/api(?:\/v\d+)?/, "").replace(/\/$/, "");
     const key = path + url.search;
     if (/^\/quests(?:\/[^/]+)?$/.test(path)) return { path, key, read: true };
-    if (/^\/quests\/[^/]+\/(?:enroll|video-progress|heartbeat|claim-reward)$/.test(path)) return { path, key, read: false };
+    const enrollMatch = /^\/quests\/([^/]+)\/enroll$/.exec(path);
+    if (enrollMatch) return { path, key, read: false, enrollQuestId: enrollMatch[1] };
+    if (/^\/quests\/[^/]+\/(?:video-progress|heartbeat|claim-reward)$/.test(path)) return { path, key, read: false };
     return null;
   };
   const retryMs = response => {
@@ -46,9 +48,24 @@ function installDiscordTraffic(window, http) {
   state.observe = (status, path, response) => {
     const matched = route(path);
     if (!matched) return;
-    if (status === 401 || status === 403) {
-      state.blocked = status;
-      state.failure = status === 401 ? "Discord đã từ chối phiên đăng nhập này (HTTP 401)." : "Discord đã từ chối yêu cầu nhiệm vụ (HTTP 403).";
+    if (matched.enrollQuestId && Number.isInteger(status)) {
+      state.lastEnroll = { questId: matched.enrollQuestId, status, at: now() };
+    }
+    if ((status === 200 || status === 201 || status === 204) && response?.ok !== false) {
+      state.consecutiveEnroll403 = 0;
+      return;
+    }
+    if (status === 401) {
+      state.blocked = 401;
+      state.failure = "Discord đã từ chối phiên đăng nhập này (HTTP 401).";
+      state.revision++;
+    } else if (status === 403) {
+      if (matched.enrollQuestId) {
+        state.consecutiveEnroll403 = (state.consecutiveEnroll403 || 0) + 1;
+        if (state.consecutiveEnroll403 < 2) return;
+      }
+      state.blocked = 403;
+      state.failure = "Discord đã từ chối yêu cầu nhiệm vụ (HTTP 403).";
       state.revision++;
     } else if (status === 429) {
       state.until = Math.max(state.until, now() + retryMs(response));
@@ -62,18 +79,32 @@ function installDiscordTraffic(window, http) {
 
     status, body: { message: "Discord request paused", retry_after: Math.max(0, wait) / 1000 }, orbTrafficBlocked: true,
   });
-  state.snapshot = () => ({ until: state.until, blocked: state.blocked, failure: state.failure, revision: state.revision, guarded: !!state.guarded });
+  state.snapshot = () => ({
+    until: state.until,
+    blocked: state.blocked,
+    failure: state.failure,
+    revision: state.revision,
+    guarded: !!state.guarded,
+    consecutiveEnroll403: state.consecutiveEnroll403,
+  });
   state.restore = snapshot => {
-    const changed = Number(snapshot?.until) > state.until || (snapshot?.blocked && snapshot.blocked !== state.blocked) || (snapshot?.failure && snapshot.failure !== state.failure);
+    const nextEnroll403 = Number.isFinite(Number(snapshot?.consecutiveEnroll403))
+      ? Math.max(0, Math.floor(Number(snapshot.consecutiveEnroll403)))
+      : 0;
+    const changed = Number(snapshot?.until) > state.until
+      || (snapshot?.blocked && snapshot.blocked !== state.blocked)
+      || (snapshot?.failure && snapshot.failure !== state.failure)
+      || nextEnroll403 > state.consecutiveEnroll403;
     state.until = Math.max(state.until, Number(snapshot?.until) || 0);
     if (snapshot?.blocked === 401 || snapshot?.blocked === 403) state.blocked = snapshot.blocked;
     if (snapshot?.failure) state.failure = snapshot.failure;
+    if (nextEnroll403 > state.consecutiveEnroll403) state.consecutiveEnroll403 = nextEnroll403;
     if (changed) state.revision++;
   };
 
   state.resume = expectedRevision => {
     if (now() < state.until || (expectedRevision !== undefined && expectedRevision !== state.revision)) return false;
-    state.blocked = null; state.failure = null; state.revision++; return true;
+    state.blocked = null; state.failure = null; state.consecutiveEnroll403 = 0; state.revision++; return true;
   };
   if (http && typeof http.get === "function" && typeof http.post === "function") {
     const originals = { get: http.get, post: http.post };
@@ -100,6 +131,8 @@ function installDiscordTraffic(window, http) {
           if (response?.status >= 400 || response?.ok === false) {
             state.observe(response.status, key, response);
             if (reads.get(shareKey) === entry) reads.delete(shareKey);
+          } else {
+            state.observe(Number.isInteger(response?.status) ? response.status : 200, key, response);
           }
           return response;
         }, error => {

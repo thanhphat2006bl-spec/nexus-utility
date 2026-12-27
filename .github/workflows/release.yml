@@ -43,6 +43,9 @@ jobs:
           } elseif ($ver -eq '1.0.2') {
             $title = "Nexus Utility v1.0.2"
             $notes = "Nexus Utility v1.0.2 — Fixes Windows cyan GPU compositing glitch and adds a Settings toggle for GPU hardware acceleration."
+          } elseif ($ver -eq '1.0.3') {
+            $title = "Nexus Utility v1.0.3"
+            $notes = "Nexus Utility v1.0.3 — Filters out-of-region quests based on the account's real country and hardens HTTP 403 resilience and diagnostics."
           } else {
             $title = "Nexus Utility v$ver"
             $notes = "Nexus Utility v$ver Windows NSIS release."

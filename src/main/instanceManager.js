@@ -19,6 +19,7 @@ const {
 } = require("./platform");
 const S = require("./quests");
 const { resolveAccount: resolveQuestSettings } = require('../shared/questSettings');
+const { evaluateQuestRegion, annotateQuestsWithRegion, serializeRegionMap, sharedRegionService } = require("./questRegionFilter");
 const { resolveUser, checkToken, parseTokenId, listDiscordSessions } = require("./discordSessions");
 const { QuestRetryBudget } = require("./questRetryBudget");
 const { QuestDiagnostics } = require("./questDiagnostics");
@@ -149,6 +150,91 @@ function removeUnsupportedQuestPicks(drip, unsupportedIds = []) {
   return selected.map(id => ({ id }));
 }
 
+const QUEST_WATCH_ROUTE_RE = /^https:\/\/(?:[a-z]+\.)?discord\.com\/api(?:\/v\d+)?\/(?:quests\/(?:@me(?:\?|$)|([^/?]+)\/(enroll|video-progress|heartbeat|claim-reward)(?:\?|$))|(users\/@me\/virtual-currency\/balance)(?:\?|$))/;
+
+function sanitizeHttp403Text(value, maxLen = 140) {
+  const clean = String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  return clean.length > maxLen ? clean.slice(0, maxLen) + '...' : clean;
+}
+
+function readHeaderInsensitive(headers, name) {
+  if (!headers) return '';
+  const target = name.toLowerCase();
+  if (typeof headers.get === 'function') {
+    try { return String(headers.get(name) || ''); } catch { return ''; }
+  }
+  if (typeof headers === 'object') {
+    for (const [k, v] of Object.entries(headers)) {
+      if (String(k).toLowerCase() === target && v != null) return String(v);
+    }
+  }
+  return '';
+}
+
+function formatQuestRouteLabel(url, methodHint) {
+  try {
+    const parsed = new URL(url);
+    const shortPath = parsed.pathname.replace(/^\/api(?:\/v\d+)?/, '') || parsed.pathname;
+    const method = methodHint ? String(methodHint).toUpperCase()
+      : /\/(?:enroll|video-progress|heartbeat|claim-reward)$/.test(shortPath) ? 'POST' : 'GET';
+    return `${method} ${shortPath}`;
+  } catch {
+    return (methodHint ? String(methodHint).toUpperCase() + ' ' : '') + String(url).split('?')[0];
+  }
+}
+
+function extractHttp403Detail(response, bodyResult) {
+  const cfRay = sanitizeHttp403Text(readHeaderInsensitive(response?.headers, 'cf-ray'), 64);
+  const server = readHeaderInsensitive(response?.headers, 'server');
+  let raw = '';
+  if (bodyResult && typeof bodyResult.body === 'string' && bodyResult.body) {
+    try {
+      raw = bodyResult.base64Encoded
+        ? Buffer.from(bodyResult.body, 'base64').toString('utf8')
+        : bodyResult.body;
+    } catch {
+      raw = '';
+    }
+  }
+  const slice = raw.slice(0, 16384);
+  const trimmed = slice.trim();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object') {
+        const parts = [];
+        if (parsed.code !== undefined && parsed.code !== null && parsed.code !== '') {
+          parts.push('code=' + sanitizeHttp403Text(parsed.code, 32));
+        }
+        if (typeof parsed.message === 'string' && parsed.message.trim()) {
+          parts.push('message=' + JSON.stringify(sanitizeHttp403Text(parsed.message, 120)));
+        }
+        if (parsed.captcha_key || parsed.captcha_sitekey) parts.push('captcha');
+        if (cfRay) parts.push('cf-ray=' + cfRay);
+        if (parts.length) return parts.join(', ');
+      }
+    } catch { /* fall through to HTML/header hints */ }
+  }
+  const titleMatch = /<title[^>]*>([\s\S]{1,200}?)<\/title>/i.exec(slice);
+  const title = titleMatch ? sanitizeHttp403Text(titleMatch[1].replace(/<[^>]+>/g, ' '), 100) : '';
+  const isCloudflare = Boolean(cfRay) || /cloudflare/i.test(server) ||
+    /cloudflare|just a moment|attention required|__cf_chl|cf-chl/i.test(slice);
+  if (title || isCloudflare) {
+    const parts = [];
+    if (isCloudflare) parts.push('cloudflare');
+    if (title) parts.push('title=' + JSON.stringify(title));
+    if (cfRay) parts.push('cf-ray=' + cfRay);
+    if (parts.length) return parts.join(', ');
+  }
+  if (trimmed && !/<[a-z!/]/i.test(trimmed)) {
+    const snippet = sanitizeHttp403Text(trimmed, 100);
+    if (snippet) return cfRay ? `${snippet}, cf-ray=${cfRay}` : snippet;
+  }
+  if (cfRay) return 'cf-ray=' + cfRay;
+  return 'no-body';
+}
+
 function accountStatusText(localAccess) {
   if (!localAccess) return "không xác định";
   if (localAccess.active) return "đã kích hoạt";
@@ -170,10 +256,11 @@ function accountStatusText(localAccess) {
 }
 
 class InstanceManager {
-  constructor(store, onEvent, { platform = process.platform } = {}) {
+  constructor(store, onEvent, { platform = process.platform, regionService = sharedRegionService } = {}) {
     Object.defineProperty(this, 'platform', { value: platform });
     this.store = store;
     this.onEvent = onEvent;
+    this.regionService = regionService;
     this.instances = new Map();
     this.applicationLog = [];
     this.webhookLogger = createWebhookLogger({
@@ -207,6 +294,34 @@ class InstanceManager {
     this.support = new SupportMessenger(id => this.supportSession(id), fetch,
       (id, content, session, requestId, signal, replacePending) => this.sendSupportFriendRequest(id, content, session, requestId, signal, replacePending),
       id => this.prepareSupportClient(id), new SupportHistory(store.file ? path.join(path.dirname(store.file), 'support-messages.json') : null));
+  }
+
+  getRegionService() {
+    return this.regionService || sharedRegionService;
+  }
+
+  async getRegionContext({ forceCountry = false, forceRegions = false } = {}) {
+    const regionService = this.getRegionService();
+    const [countryRes, regionsRes] = await Promise.all([
+      regionService.getCurrentCountry({ force: forceCountry }).catch(() => ({ ok: false, country: null })),
+      regionService.getQuestRegions({ force: forceRegions }).catch(() => ({ ok: false, regionMap: new Map() })),
+    ]);
+    return {
+      currentCountry: countryRes?.country || null,
+      regionMap: regionsRes?.regionMap || new Map(),
+    };
+  }
+
+  annotateStateRegion(state, regionMap, currentCountry) {
+    if (!state || typeof state !== "object") return state;
+    state.currentCountry = currentCountry || null;
+    if (Array.isArray(state.quests)) {
+      state.quests = annotateQuestsWithRegion(state.quests, regionMap, currentCountry);
+      const openInRegion = state.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt && !q.outOfRegion);
+      state.potentialOrbs = openInRegion.reduce((sum, q) => sum + (Number(q.orbQuantity) || 0), 0);
+      state.availableQuestCount = openInRegion.length;
+    }
+    return state;
   }
 
   badgeSnapshot(inst) {
@@ -570,7 +685,7 @@ class InstanceManager {
     }
 
     if (!mapped.length) {
-      for (const q of stateQuests.filter(item => !item.expired).slice(0, 15)) {
+      for (const q of stateQuests.filter(item => !item.expired && !item.outOfRegion).slice(0, 15)) {
         const isCompleted = Boolean(q.completedAt || q.claimedAt);
         mapped.push({
           id: String(q.id),
@@ -1139,7 +1254,10 @@ class InstanceManager {
     inst.questReloadNextAt = Date.now() + 60000;
     const operation = Promise.resolve().then(async () => {
       try {
-        const result = await cdp.evaluate(S.reloadQuestsSnippet(String(expectedId)), { timeoutMs: 15000, userGesture: false });
+        const [result, regionCtx] = await Promise.all([
+          cdp.evaluate(S.reloadQuestsSnippet(String(expectedId)), { timeoutMs: 15000, userGesture: false }),
+          this.getRegionContext({ forceCountry: true }).catch(() => ({ currentCountry: null, regionMap: new Map() })),
+        ]);
         if (inst.cdp !== cdp || inst.lifecycle !== lifecycle || !inst.localAccess?.active || inst.status !== "ready" ||
           (inst.requestRevision || 0) !== revision || String(this.store.getAccount(id)?.discordId || "") !== String(expectedId))
           return { ok: false, error: "Tài khoản này đã thay đổi trong lúc tải lại nhiệm vụ. Vui lòng kiểm tra trạng thái." };
@@ -1147,6 +1265,22 @@ class InstanceManager {
         if (result?.traffic && (result.traffic.blocked || result.traffic.until > Date.now()))
           await this.holdDiscordRequests(inst, result.traffic);
         const ok = result?.ok === true;
+        if (ok && inst.lastState && Array.isArray(inst.lastState.quests)) {
+          this.annotateStateRegion(inst.lastState, regionCtx.regionMap, regionCtx.currentCountry);
+          this.emit("quests:update", {
+            id: inst.id,
+            state: inst.lastState,
+            pending: (inst.drip && inst.drip.pending) || [],
+            queued: (inst.drip && inst.drip.queue.length) || 0,
+            paused: !!(inst.drip && inst.drip.paused),
+            requestNote: inst.requestNote || null,
+            requestPauseKind: inst.requestPauseKind || null,
+            questHistoryError: inst.questHistoryError || null,
+            nextEnrollAt: (inst.drip && inst.drip.nextEnrollAt) || 0,
+            rateLimitedUntil: inst.rateLimitedUntil || null,
+            questEnrollmentBlockedUntil: inst.questEnrollmentBlockedUntil || 0,
+          });
+        }
         const error = ok ? null : result?.error || "Không thể xác nhận tải lại nhiệm vụ. Danh sách và hàng đợi hiện có vẫn được giữ nguyên.";
         this.log(inst, ok ? "✅ Đã tải lại danh sách nhiệm vụ. Hàng đợi và thời gian chờ hiện tại vẫn được giữ nguyên." : "⚠ " + error);
         return { ok, error, retryAt: inst.questReloadNextAt };
@@ -1529,7 +1663,6 @@ class InstanceManager {
         '*auth/handoff*', '*/emojis/*', '*/stickers/*', '*tenor.com*', '*giphy.com*',
         '*/discovery-splashes/*', '*/app-assets/*',
         'https://cdn.discordapp.com/attachments/*', 'https://media.discordapp.net/attachments/*',
-        '*/science*', '*/metrics*',
       ] }, 3000);
       return inst.cdp === cdp && cdp.connected;
     } catch {
@@ -2608,18 +2741,38 @@ class InstanceManager {
   async watchRateLimits(inst) {
     const cdp = inst.cdp;
     if (inst.netWatch === cdp) return;
+    inst.enroll403Streak = new Set();
+    inst.balance403Warned = false;
     let enrollmentRefusal = null;
+    const requestMethods = new Map();
     try {
+      cdp.on("Network.requestWillBeSent", p => {
+        if (inst.cdp !== cdp || typeof p?.requestId !== 'string' || !p?.request?.method) return;
+        if (requestMethods.size >= 200) {
+          const oldest = requestMethods.keys().next().value;
+          if (oldest !== undefined) requestMethods.delete(oldest);
+        }
+        requestMethods.set(p.requestId, p.request.method);
+      });
       cdp.on("Network.responseReceived", p => {
         if (inst.cdp !== cdp) return;
         const { url, status } = p?.response || {};
-        if (!Number.isInteger(status) || status < 400 || status > 599 || typeof url !== 'string') return;
-        const questRoute = /^https:\/\/(?:[a-z]+\.)?discord\.com\/api(?:\/v\d+)?\/(?:quests\/(?:@me(?:\?|$)|([^/?]+)\/(enroll|video-progress|heartbeat)(?:\?|$))|users\/@me\/virtual-currency\/balance(?:\?|$))/.exec(url);
+        if (!Number.isInteger(status) || typeof url !== 'string') return;
+        const questRoute = QUEST_WATCH_ROUTE_RE.exec(url);
         if (!questRoute) return;
+        const questId = questRoute[1];
+        const questAction = questRoute[2];
+        const isBalance = !!questRoute[3];
 
-        if (questRoute[2] === 'enroll' && inst.drip?.busy) {
-          this.log(inst, '⚠ Đăng ký nhiệm vụ Discord trả về HTTP ' + status + '.');
-          if (inst.drip.enrollment?.id === questRoute[1]) {
+        if (status >= 200 && status < 300) {
+          if (questAction === 'enroll') inst.enroll403Streak?.clear?.();
+          return;
+        }
+        if (status < 400 || status > 599) return;
+
+        if (questAction === 'enroll' && inst.drip?.busy) {
+          if (status !== 403) this.log(inst, '⚠ Đăng ký nhiệm vụ Discord trả về HTTP ' + status + '.');
+          if (inst.drip.enrollment?.id === questId) {
             inst.drip.enrollment.status = status;
             if (status === 404 && typeof p.requestId === 'string') {
               enrollmentRefusal = { requestId: p.requestId, lifecycle: inst.lifecycle };
@@ -2627,8 +2780,61 @@ class InstanceManager {
           }
         }
         if (![401, 403, 429].includes(status)) return;
-        if (p.response.status !== 429) {
-          this.holdDiscordRequests(inst, { blocked: status }).catch(() => {});
+        if (status === 401) {
+          this.holdDiscordRequests(inst, { blocked: 401 }).catch(() => {});
+          return;
+        }
+        if (status === 403) {
+          const methodHint = typeof p.requestId === 'string' ? requestMethods.get(p.requestId) : null;
+          const methodPath = formatQuestRouteLabel(url, methodHint);
+          const log403 = detail => {
+            if (inst.cdp !== cdp) return;
+            this.log(inst, `⚠ HTTP 403 tại ${methodPath} (${detail}).`);
+          };
+          const readAndLog403 = (suffix = '') => {
+            const emitLog = detail => log403(suffix ? `${detail}; ${suffix}` : detail);
+            if (typeof p.requestId === 'string' && typeof cdp.send === 'function') {
+              Promise.resolve()
+                .then(() => cdp.send("Network.getResponseBody", { requestId: p.requestId }))
+                .then(bodyRes => emitLog(extractHttp403Detail(p.response, bodyRes)))
+                .catch(() => emitLog(extractHttp403Detail(p.response, null)));
+            } else {
+              emitLog(extractHttp403Detail(p.response, null));
+            }
+          };
+
+          if (isBalance) {
+            if (!inst.balance403Warned) {
+              inst.balance403Warned = true;
+              readAndLog403('bỏ qua lỗi số dư Orbs, hàng đợi nhiệm vụ vẫn tiếp tục');
+            }
+            return;
+          }
+
+          if (questAction === 'enroll' && questId) {
+            inst.enroll403Streak ||= new Set();
+            inst.enroll403Streak.add(questId);
+            const streakSize = inst.enroll403Streak.size;
+            if (streakSize >= 2) {
+              readAndLog403(`${streakSize} nhiệm vụ liên tiếp bị từ chối đăng ký`);
+              this.holdDiscordRequests(inst, { blocked: 403 }).catch(() => {});
+              return;
+            }
+            readAndLog403('bỏ qua nhiệm vụ này, tiếp tục hàng đợi');
+            if (inst.drip && !this.questExcluded?.(inst, questId) &&
+                (inst.drip.queue?.includes(questId) || inst.drip.currentQuestId === questId)) {
+              if (typeof this.skipQueuedQuest === 'function') {
+                this.skipQueuedQuest(inst, { id: questId, name: this.questName?.(inst, questId) || questId }, 'do không đủ điều kiện hoặc bị từ chối đăng ký (HTTP 403)', 'enroll-403');
+              } else {
+                removeQuestPicks(inst.drip, [questId]);
+                this.forgetQueueQuests?.(inst, [questId]);
+              }
+            }
+            return;
+          }
+
+          readAndLog403();
+          this.holdDiscordRequests(inst, { blocked: 403 }).catch(() => {});
           return;
         }
         const header = Object.entries(p.response.headers || {}).find(([key]) => key.toLowerCase() === "retry-after")?.[1];
@@ -3036,9 +3242,15 @@ class InstanceManager {
     const cdp = inst.cdp;
     const lifecycle = inst.lifecycle;
     const queueRevision = inst.drip.revision || 0;
-    const state = await cdp.evaluate(S.JS_GET_STATE, { timeoutMs: POLL_TIMEOUT_MS, userGesture: false });
+    const { currentCountry, regionMap } = await this.getRegionContext();
+    if (inst.cdp !== cdp || inst.lifecycle !== lifecycle) return;
+    const state = await cdp.evaluate(
+      S.getStateSnippet({ currentCountry, regionMap: serializeRegionMap(regionMap) }),
+      { timeoutMs: POLL_TIMEOUT_MS, userGesture: false }
+    );
     if (inst.cdp !== cdp || inst.lifecycle !== lifecycle) return;
     if (!state || typeof state !== "object") throw new Error("Discord returned no state");
+    this.annotateStateRegion(state, regionMap, currentCountry);
     inst.pollFailures = 0;
     if (inst.currentRunningQuest) {
       const crq = inst.currentRunningQuest;
@@ -3117,7 +3329,7 @@ class InstanceManager {
         state.traffic?.guarded && !inst.trafficHold && !inst.requestNote &&
         state.questsLoaded && Array.isArray(state.quests) && state.settings?.autoCompleteRulesEmpty &&
         inst.questCatalogueReportLifecycle !== lifecycle) {
-      const available = state.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt);
+      const available = state.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt && !q.outOfRegion);
       if (available.length && available.every(q => q.queueable === false)) {
         inst.questCatalogueReportLifecycle = lifecycle;
         this.log(inst, `⚠ Discord trả về ${available.length} nhiệm vụ chưa hoàn thành. Phiên bản Questify đã cài không có quy tắc nhiệm vụ nào hoạt động.`);
@@ -3203,11 +3415,17 @@ class InstanceManager {
     if (!account) return { ok: false, error: "không tìm thấy tài khoản" };
 
     const cdp = inst.cdp, lifecycle = inst.lifecycle, revision = inst.drip.revision || 0;
+    const { currentCountry, regionMap } = await this.getRegionContext();
+    if (inst.cdp !== cdp || inst.lifecycle !== lifecycle || (inst.drip.revision || 0) !== revision) return { ok: false, error: "Hàng đợi đã thay đổi trong lúc tải. Vui lòng thử lại." };
 
     let list;
     try {
+      const qSettings = resolveQuestSettings(this.store.getSettings(), account);
       list = await inst.cdp.evaluate(
-        S.listCandidatesSnippet(resolveQuestSettings(this.store.getSettings(),account).orbOnly, resolveQuestSettings(this.store.getSettings(),account).queueOrder)
+        S.listCandidatesSnippet(qSettings.orbOnly, qSettings.queueOrder, {
+          currentCountry,
+          regionMap: serializeRegionMap(regionMap),
+        })
       );
     } catch (err) {
       return { ok: false, error: err.message };
@@ -3228,6 +3446,7 @@ class InstanceManager {
         skippedManual++;
         continue;
       }
+      if (c.outOfRegion || evaluateQuestRegion(c, regionMap, currentCountry).outOfRegion) continue;
       if (ignoredSet.has(String(c.id))) continue;
       inst.drip.excluded?.delete(c.id);
       if (!inst.drip.queue.includes(c.id)) inst.drip.queue.push(c.id);
@@ -3274,18 +3493,30 @@ class InstanceManager {
     if (!account || !inst.cdp || !inst.cdp.connected) return;
     if (!resolveQuestSettings(this.store.getSettings(),account).autoQueueNew) return;
     const cdp = inst.cdp, lifecycle = inst.lifecycle, revision = inst.drip.revision || 0;
+    const { currentCountry, regionMap } = await this.getRegionContext();
+    if (inst.cdp !== cdp || inst.lifecycle !== lifecycle || (inst.drip.revision || 0) !== revision) return;
 
     let list;
     try {
+      const qSettings = resolveQuestSettings(this.store.getSettings(), account);
       list = await inst.cdp.evaluate(
-        S.listCandidatesSnippet(resolveQuestSettings(this.store.getSettings(),account).orbOnly, resolveQuestSettings(this.store.getSettings(),account).queueOrder)
+        S.listCandidatesSnippet(qSettings.orbOnly, qSettings.queueOrder, {
+          currentCountry,
+          regionMap: serializeRegionMap(regionMap),
+        })
       );
     } catch {
       return; /* next poll will try again; the ids stay known either way */
     }
     if (!list || !list.ok || inst.cdp !== cdp || inst.lifecycle !== lifecycle || (inst.drip.revision || 0) !== revision) return;
 
-    const wanted = list.candidates.filter(c => c.supported !== false && fresh.includes(c.id) && !this.questExcluded(inst, c.id));
+    const wanted = list.candidates.filter(c =>
+      c.supported !== false &&
+      !c.outOfRegion &&
+      !evaluateQuestRegion(c, regionMap, currentCountry).outOfRegion &&
+      fresh.includes(c.id) &&
+      !this.questExcluded(inst, c.id)
+    );
     if (!wanted.length) return;
 
     const before = inst.drip.queue.length;
@@ -3365,6 +3596,7 @@ class InstanceManager {
       }
       inst.trafficHold = null; inst.requestNote = null; inst.requestPauseKind = null; inst.holdSignature = null;
     }
+    inst.enroll403Streak?.clear?.();
     inst.drip.paused = false;
     this.log(inst, "Đã tiếp tục hàng đợi.");
     this.emit("instance:drip", { id: inst.id, queued: inst.drip.queue.length, paused: false, requestNote: null, requestPauseKind: null });
@@ -3419,6 +3651,9 @@ class InstanceManager {
     const quest = inst.lastState?.quests?.find(q => q.id === questId);
     if (quest?.queueable === false || quest?.supported === false) {
       return { ok: false, reason: 'not-queueable', error: 'Nhiệm vụ này yêu cầu hoàn thành thủ công trực tiếp trên Discord.' };
+    }
+    if (quest?.outOfRegion) {
+      return { ok: false, reason: 'out-of-region', error: quest.vpnNote || 'Nhiệm vụ này không khả dụng ở khu vực IP hiện tại.' };
     }
 
     const drip = inst.drip;
@@ -3751,6 +3986,8 @@ class InstanceManager {
       inst.drip.timer = null;
     } else {
       if (inst.drip) inst.drip.awaitingRecoveryState = false;
+      inst.enroll403Streak?.clear?.();
+      inst.balance403Warned = false;
       this.stopDrip(inst, "đã dừng phiên", { clearQueue: true });
       if (inst.drip) inst.drip.currentQuestId = null;
     }

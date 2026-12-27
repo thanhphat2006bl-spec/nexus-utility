@@ -1,5 +1,6 @@
 const { installDiscordTraffic, prepareDiscordTraffic, suspendQuestifyForGuard, refreshDiscordQuests } = require("./discordTraffic");
 const { quietPrivateClientUi } = require('./privateClientUi');
+const { createQuestRegionHelpers } = require('./questRegionFilter');
 
 const JS_SAFE_WEBPACK = `(() => {
   let W = (window.Vencord || window.Equicord)?.Webpack;
@@ -518,7 +519,11 @@ function reloadQuestsSnippet(expectedUserId) {
   })()`;
 }
 
-const JS_GET_STATE = `(async () => {
+function getStateSnippet(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const currentCountry = opts.currentCountry ?? null;
+  const regionEntries = opts.regionMap || null;
+  return `(async () => {
   // questsLoaded starts false on purpose: everything downstream treats "not
   // loaded" as the safe answer, so a state that fails before reaching the quest
   // block reads as still loading rather than as an account with nothing in it.
@@ -619,6 +624,7 @@ const JS_GET_STATE = `(async () => {
         res.orbTier = orbTier;
         res.orbTierSamples = history.length;
 
+        const regionHelpers = (${createQuestRegionHelpers.toString()})();
         res.quests = all.map(quest => {
           const reward = getRewards(quest)[0] || null;
           const st = getStatus(quest);
@@ -657,52 +663,8 @@ const JS_GET_STATE = `(async () => {
           const claimedAtVal = status.claimedAt || status.claimed_at || null;
           const questName = (cfg.messages && (cfg.messages.questName || cfg.messages.quest_name)) || quest.name || quest.id;
 
-          const loc = cfg.locationRestriction || cfg.location_restriction || cfg.locationRestrictions || {};
-          const allowList = Array.isArray(loc.allowList) ? loc.allowList : (Array.isArray(loc.allow_list) ? loc.allow_list : null);
-          const blockList = Array.isArray(loc.blockList) ? loc.blockList : (Array.isArray(loc.block_list) ? loc.block_list : []);
-          const targeting = cfg.targeting || cfg.targetedContent || {};
-          const targetedCountries = Array.isArray(targeting.countries) ? targeting.countries : (Array.isArray(targeting.countryCodes) ? targeting.countryCodes : null);
-          const allowedCountries = allowList || targetedCountries;
-
-          const COUNTRY_MAP = {
-            US: { name: 'Hoa Kỳ', flag: '🇺🇸', code: 'US' },
-            GB: { name: 'Vương quốc Anh (UK)', flag: '🇬🇧', code: 'UK' },
-            DE: { name: 'Đức', flag: '🇩🇪', code: 'DE' },
-            FR: { name: 'Pháp', flag: '🇫🇷', code: 'FR' },
-            CA: { name: 'Canada', flag: '🇨🇦', code: 'CA' },
-            JP: { name: 'Nhật Bản', flag: '🇯🇵', code: 'JP' },
-            BR: { name: 'Brazil', flag: '🇧🇷', code: 'BR' },
-            AU: { name: 'Úc', flag: '🇦🇺', code: 'AU' },
-            KR: { name: 'Hàn Quốc', flag: '🇰🇷', code: 'KR' },
-            NL: { name: 'Hà Lan', flag: '🇳🇱', code: 'NL' },
-            TR: { name: 'Thổ Nhĩ Kỳ', flag: '🇹🇷', code: 'TR' }
-          };
-
-          let vpnRequired = false;
-          let targetCountry = null;
-          let targetCountryName = null;
-          let targetCountryFlag = null;
-          let vpnNote = null;
-
-          if (allowedCountries && allowedCountries.length > 0) {
-            const hasTR = allowedCountries.includes('TR');
-            const isBlockedTR = blockList.includes('TR');
-            if (!hasTR || isBlockedTR) {
-              vpnRequired = true;
-              const preferred = allowedCountries.find(c => ['US', 'DE', 'GB', 'CA', 'FR'].includes(c)) || allowedCountries[0];
-              const cInfo = COUNTRY_MAP[preferred] || { name: preferred, flag: '🌍', code: preferred };
-              targetCountry = cInfo.code;
-              targetCountryName = cInfo.name;
-              targetCountryFlag = cInfo.flag;
-              vpnNote = 'Nhiệm vụ này bị giới hạn khu vực. Bạn có thể kết nối VPN tới ' + cInfo.flag + ' ' + cInfo.name + ' (' + cInfo.code + ') để thực hiện.';
-            }
-          } else if (blockList.includes('TR')) {
-            vpnRequired = true;
-            targetCountry = 'US';
-            targetCountryName = 'Hoa Kỳ';
-            targetCountryFlag = '🇺🇸';
-            vpnNote = 'Nhiệm vụ này bị giới hạn khu vực. Bạn có thể kết nối VPN tới 🇺🇸 Hoa Kỳ (US) để thực hiện.';
-          }
+          const discordReg = regionHelpers.extractDiscordRegionRestrictions(quest);
+          const regEval = regionHelpers.evaluateQuestRegion(quest, ${JSON.stringify(regionEntries)}, ${JSON.stringify(currentCountry)});
 
           return {
             id: quest.id,
@@ -732,11 +694,20 @@ const JS_GET_STATE = `(async () => {
             expired: !!expiresAtVal && new Date(expiresAtVal).getTime() < Date.now(),
             progress: status.progress || null,
             isOrb: orbQuantity > 0,
-            vpnRequired,
-            targetCountry,
-            targetCountryName,
-            targetCountryFlag,
-            vpnNote,
+            outOfRegion: regEval.outOfRegion,
+            vpnRequired: regEval.vpnRequired,
+            targetCountry: regEval.targetCountry,
+            targetCountryName: regEval.targetCountryName,
+            targetCountryFlag: regEval.targetCountryFlag,
+            vpnNote: regEval.vpnNote,
+            currentCountry: regEval.currentCountry,
+            locationRestriction: {
+              allowList: discordReg.allowList,
+              blockList: discordReg.blockList,
+            },
+            targeting: {
+              countries: discordReg.targetedCountries,
+            },
             iconUrl: media.iconUrl,
             iconFallbackUrl: media.iconFallbackUrl,
             heroUrl: media.heroUrl,
@@ -785,6 +756,9 @@ const JS_GET_STATE = `(async () => {
   } catch (e) { res.errors.push("fatal:" + e); }
   return res;
 })()`;
+}
+
+const JS_GET_STATE = getStateSnippet();
 
 function ensureQuestifySnippet(expectedUserId = null, trafficHold = null) {
   return `(async () => {
@@ -898,19 +872,38 @@ const QUEST_PRELUDE = `
     if (existingStatus && (existingStatus.enrolledAt || existingStatus.enrolled_at)) return { enrolled: true };
     if (!enrollFn) {
       // Fallback: direct REST enroll when Discord changes the webpack enroll module.
+      let hadHttp = false;
       try {
         const facade = (V?.Webpack?.Common || V?.Webpack?.common)?.RestAPI;
         const resolve = facade?.[Symbol.for('vencord.lazy.get')];
         const http = (typeof resolve === 'function' ? resolve.call(facade) : facade) || ${JS_GET_NATIVE_HTTP};
         if (http && typeof http.post === 'function') {
+          hadHttp = true;
           const res = await withTimeout(http.post({
             url: '/quests/' + encodeURIComponent(quest.id) + '/enroll',
-            body: { location: 11, is_targeted: false, metadata_raw: null },
+            body: {
+              location: questContent,
+              is_targeted: false,
+              metadata_raw: quest?.config?.metadata_raw ?? quest?.metadata_raw ?? null,
+            },
           }), 10000);
-          if (res?.body?.enrolled_at || res?.body?.enrolledAt) return { enrolled: true, freshlyEnrolled: true };
+          if (res?.body?.enrolled_at || res?.body?.enrolledAt) return { enrolled: true, freshlyEnrolled: true, status: res?.status ?? 200 };
+          if (res?.status >= 400) {
+            if (res.status === 403) out.rejectedByDiscord = true;
+            return { enrolled: false, reason: 'enroll-http-' + res.status, status: res.status };
+          }
+          return { enrolled: false, reason: 'enroll-failed', status: Number.isInteger(res?.status) ? res.status : null };
         }
-      } catch (e) {}
-      return { enrolled: false, reason: "no-enroll-module" };
+      } catch (e) {
+        if (e?.message === 'timed-out') return { enrolled: false, reason: 'enroll-timeout', status: null };
+        const status = Number.isInteger(e?.status) ? e.status : (Number.isInteger(e?.body?.status) ? e.body.status : null);
+        if (status != null && status >= 400) {
+          if (status === 403) out.rejectedByDiscord = true;
+          return { enrolled: false, reason: 'enroll-http-' + status, status };
+        }
+        if (hadHttp) return { enrolled: false, reason: 'enroll-failed', status: null };
+      }
+      return { enrolled: false, reason: "no-enroll-module", status: null };
     }
     try { if (inflight && inflight.isEnrolling(quest.id)) clearInFlight(quest.id); } catch (e) {}
     const cta = ctaFor(quest);
@@ -922,23 +915,30 @@ const QUEST_PRELUDE = `
       questContentPosition: 0,
       questContentRowIndex: 0
     };
+    const enrollStartedAt = Date.now();
     let r = null;
     try {
       r = await withTimeout(enrollFn(quest.id, payload), 10000);
     } catch (e) {
       clearInFlight(quest.id);
-      return { enrolled: false, reason: "enroll-timeout" };
+      if (e?.message === 'timed-out') return { enrolled: false, reason: "enroll-timeout", status: null };
+      const errStatus = Number.isInteger(e?.status) ? e.status : (Number.isInteger(e?.body?.status) ? e.body.status : null);
+      if (errStatus != null && errStatus >= 400) {
+        if (errStatus === 403) out.rejectedByDiscord = true;
+        return { enrolled: false, reason: "enroll-http-" + errStatus, status: errStatus };
+      }
+      return { enrolled: false, reason: "enroll-failed", status: null };
     }
     if (r && (r.type === "success" || r.type === "previous_in_flight_request")) {
       for (let i = 0; i < 16; i++) {
         await new Promise(res => setTimeout(res, 500));
         const cur = (${JS_GET_SINGLE_QUEST})(QuestStore, quest.id);
         const curStatus = cur?.userStatus || cur?.user_status;
-        if (curStatus && (curStatus.enrolledAt || curStatus.enrolled_at)) return { enrolled: true, freshlyEnrolled: true };
+        if (curStatus && (curStatus.enrolledAt || curStatus.enrolled_at)) return { enrolled: true, freshlyEnrolled: true, status: 200 };
       }
-      return { enrolled: false, reason: "enroll-no-userstatus" };
+      return { enrolled: false, reason: "enroll-no-userstatus", status: null };
     }
-    if (r && r.type === "captcha_failed") return { enrolled: false, reason: "captcha" };
+    if (r && r.type === "captcha_failed") return { enrolled: false, reason: "captcha", status: Number.isInteger(r.status) ? r.status : null };
     // Discord's enroll helper swallows the HTTP status and only ever reports
     // "unknown_error". This is NOT proof of a rate limit: quests that simply
     // cannot be accepted from a desktop client (mobile-only video quests, for
@@ -946,8 +946,16 @@ const QUEST_PRELUDE = `
     // account-wide. Real rate limits are detected on the wire in
     // instanceManager (HTTP 429 on /quests/<id>/enroll), which is the only
     // place the retry_after is visible.
+    const traffic = window.__orbDiscordTraffic;
+    const trafficStatus = (traffic?.lastEnroll && String(traffic.lastEnroll.questId) === String(quest.id) && traffic.lastEnroll.at >= enrollStartedAt - 1000 && Number.isInteger(traffic.lastEnroll.status) && traffic.lastEnroll.status >= 400)
+      ? traffic.lastEnroll.status
+      : null;
+    const status = Number.isInteger(r?.status) ? r.status : (Number.isInteger(r?.body?.status) ? r.body.status : trafficStatus);
+    const reason = (status != null && status >= 400 && (!r?.type || r.type === "unknown_error"))
+      ? "enroll-http-" + status
+      : (r && r.type ? "enroll-" + r.type : "enroll-failed");
     out.rejectedByDiscord = true;
-    return { enrolled: false, reason: r && r.type ? "enroll-" + r.type : "enroll-failed" };
+    return { enrolled: false, reason, status };
   };
 
   // Share the snapshot's refresh, including its pending fetch and empty/error
@@ -977,11 +985,15 @@ function normalizeQueueOrder(order) {
   return seen;
 }
 
-function listCandidatesSnippet(orbOnly, queueOrder) {
+function listCandidatesSnippet(orbOnly, queueOrder, options = {}) {
   const order = normalizeQueueOrder(queueOrder);
+  const opts = options && typeof options === 'object' ? options : {};
+  const currentCountry = opts.currentCountry ?? null;
+  const regionEntries = opts.regionMap || null;
   return `(async () => {
   const out = { ok: false, candidates: [], active: [], error: null };
   ${QUEST_PRELUDE}
+  const regionHelpers = (${createQuestRegionHelpers.toString()})();
 
   const now = Date.now();
   const activeEntries = [];
@@ -1051,13 +1063,10 @@ function listCandidatesSnippet(orbOnly, queueOrder) {
     const supported = hasVideo || hasActivity || hasDesktop || hasStream || isConsoleOnly;
     const supportReason = hasVideo ? 'video' : hasDesktop ? 'desktop-game' : hasStream ? 'stream-voice' : hasActivity ? 'activity-voice' : isConsoleOnly ? 'console' : hasAchievement ? 'achievement-manual' : 'unsupported';
 
-    const loc = cfg.locationRestriction || cfg.location_restriction || cfg.locationRestrictions || {};
-    const allowList = Array.isArray(loc.allowList) ? loc.allowList : (Array.isArray(loc.allow_list) ? loc.allow_list : null);
-    const blockList = Array.isArray(loc.blockList) ? loc.blockList : (Array.isArray(loc.block_list) ? loc.block_list : []);
-    const targeting = cfg.targeting || cfg.targetedContent || {};
-    const targetedCountries = Array.isArray(targeting.countries) ? targeting.countries : (Array.isArray(targeting.countryCodes) ? targeting.countryCodes : null);
-    const allowed = allowList || targetedCountries;
-    const vpnRequired = !!((allowed && allowed.length > 0 && !allowed.includes('TR')) || blockList.includes('TR'));
+    const discordReg = regionHelpers.extractDiscordRegionRestrictions(quest);
+    const regEval = regionHelpers.evaluateQuestRegion(quest, ${JSON.stringify(regionEntries)}, ${JSON.stringify(currentCountry)});
+    if (regEval.outOfRegion) continue;
+    const vpnRequired = regEval.vpnRequired;
 
     const rawApp = cfg.application || quest.application || {};
     const media = (${JS_EXTRACT_QUEST_MEDIA})(quest);
@@ -1078,7 +1087,20 @@ function listCandidatesSnippet(orbOnly, queueOrder) {
       enrolled: !!(status.enrolledAt || status.enrolled_at),
       supported,
       supportReason,
+      outOfRegion: regEval.outOfRegion,
       vpnRequired,
+      targetCountry: regEval.targetCountry,
+      targetCountryName: regEval.targetCountryName,
+      targetCountryFlag: regEval.targetCountryFlag,
+      vpnNote: regEval.vpnNote,
+      currentCountry: regEval.currentCountry,
+      locationRestriction: {
+        allowList: discordReg.allowList,
+        blockList: discordReg.blockList,
+      },
+      targeting: {
+        countries: discordReg.targetedCountries,
+      },
       progress: Math.max(0, ...Object.values(status.progress || {}).map(p => Number(p && typeof p === "object" ? p.value : p) || 0)),
       expiresAt: expiresAt || null,
       consoleOnly: isConsoleOnly,
@@ -1136,9 +1158,12 @@ function listCandidatesSnippet(orbOnly, queueOrder) {
 })()`;
 }
 
-function enrollOneSnippet(questId) {
+function enrollOneSnippet(questId, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const currentCountry = opts.currentCountry ?? null;
+  const regionEntries = opts.regionMap || null;
   return `(async () => {
-  const out = { ok: false, enrolled: false, queued: false, reason: null, error: null };
+  const out = { ok: false, enrolled: false, queued: false, reason: null, status: null, error: null };
   const id = ${JSON.stringify(questId)};
   const starts = window.__orbQuestStarts || (window.__orbQuestStarts = new Map());
   if (starts.has(id)) { out.reason = 'start-pending'; return out; }
@@ -1158,6 +1183,14 @@ function enrollOneSnippet(questId) {
   if (!quest) { out.error = "quest-gone"; return out; }
   out.name = (quest.config && quest.config.messages && quest.config.messages.questName) || quest.id;
   out.wasEnrolled = !!(quest.userStatus && quest.userStatus.enrolledAt);
+
+  const regionHelpers = (${createQuestRegionHelpers.toString()})();
+  const regEval = regionHelpers.evaluateQuestRegion(quest, ${JSON.stringify(regionEntries)}, ${JSON.stringify(currentCountry)});
+  if (regEval.outOfRegion) {
+    out.reason = 'out-of-region';
+    out.error = regEval.vpnNote || 'Nhiệm vụ này không khả dụng ở khu vực IP hiện tại.';
+    return out;
+  }
 
   if (taskTypesOf(quest).includes('ACHIEVEMENT_IN_ACTIVITY')) {
     const guard = window.__orbDiscordTraffic;
@@ -1194,6 +1227,7 @@ function enrollOneSnippet(questId) {
 
   const result = await enrollQuest(quest);
   out.enrolled = !!result.enrolled;
+  out.status = result.status ?? null;
   if (canceled()) return out;
   if (!out.enrolled) {
     // Deliberately no probe request here. Asking /quests/0/enroll whether we are
@@ -2675,6 +2709,7 @@ module.exports = {
   JS_GET_SESSION,
   PROBE,
   JS_GET_STATE,
+  getStateSnippet,
   reloadQuestsSnippet,
   JS_ENSURE_QUESTIFY,
   listCandidatesSnippet,

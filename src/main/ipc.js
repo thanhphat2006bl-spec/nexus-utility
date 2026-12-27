@@ -5,6 +5,7 @@ const { getFreePort } = require("./instanceManager");
 const { listDiscordSessions, sessionById, resolveUser, checkToken, parseTokenId } = require("./discordSessions");
 const BadgeSettings = require('./badgeSettings');
 const { extractQuestMedia } = require('./quests');
+const { sharedRegionService } = require('./questRegionFilter');
 
 function sanitize(name) {
   return String(name || "account")
@@ -618,34 +619,8 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
     };
   });
   ipcMain.handle("app:checkVpnIp", async () => {
-    const fetcher = (...args) => require("electron").net.fetch(...args);
-    try {
-      const res = await fetcher("https://api.country.is/", { signal: AbortSignal.timeout(7000) });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      if (data && (data.country || data.ip)) {
-        return {
-          ok: true,
-          ip: typeof data.ip === "string" ? data.ip : null,
-          country: typeof data.country === "string" ? data.country.toUpperCase() : null,
-          checkedAt: Date.now(),
-        };
-      }
-    } catch {}
-    try {
-      const res = await fetcher("https://ipapi.co/json/", { signal: AbortSignal.timeout(7000) });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      return {
-        ok: true,
-        ip: typeof data.ip === "string" ? data.ip : null,
-        country: typeof data.country_code === "string" ? data.country_code.toUpperCase() : null,
-        countryName: typeof data.country_name === "string" ? data.country_name : null,
-        checkedAt: Date.now(),
-      };
-    } catch (err) {
-      return { ok: false, error: "Không thể lấy thông tin IP/quốc gia. Hãy kiểm tra kết nối mạng hoặc VPN." };
-    }
+    const regionService = manager?.getRegionService?.() || sharedRegionService;
+    return regionService.getCurrentCountry({ force: true });
   });
   ipcMain.handle("app:copyText", (_e, text) => {
     if (typeof text !== "string" || !text.trim()) return { ok: false, error: "Không có nội dung để sao chép." };
@@ -666,7 +641,7 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
         label: acc.label,
         group: acc.group || "",
         orbs: Number.isFinite(orbs) ? orbs : 0,
-        activeQuests: quests.filter(q => !q.expired && !q.claimedAt).length,
+        activeQuests: quests.filter(q => !q.expired && !q.claimedAt && !q.outOfRegion).length,
         completedQuests: quests.filter(q => q.completedAt || q.claimedAt).length,
         ignoredQuests: Array.isArray(acc.ignoredQuests) ? acc.ignoredQuests.length : 0,
         status: snap?.status || "offline",
@@ -713,20 +688,17 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
       return globalQuestsCache;
     }
     const fetcher = (...args) => require("electron").net.fetch(...args);
+    const regionService = manager?.getRegionService?.() || sharedRegionService;
     try {
-      const [questsRes, regionsRes] = await Promise.all([
+      const [questsRes, regionsData] = await Promise.all([
         fetcher("https://api.discordquest.com/api/quests", { credentials: "omit", signal: AbortSignal.timeout(15000) }),
-        fetcher("https://api.discordquest.com/api/regions", { credentials: "omit", signal: AbortSignal.timeout(15000) }),
+        regionService.getQuestRegions({ force: !!force }),
       ]);
       if (!questsRes.ok) throw new Error("Quests API HTTP " + questsRes.status);
-      if (!regionsRes.ok) throw new Error("Regions API HTTP " + regionsRes.status);
-      const [rawQuests, rawRegions] = await Promise.all([questsRes.json(), regionsRes.json()]);
+      if (!regionsData || !regionsData.ok) throw new Error(regionsData?.error || "Regions API error");
+      const rawQuests = await questsRes.json();
       const questArr = Array.isArray(rawQuests) ? rawQuests : (Array.isArray(rawQuests?.quests) ? rawQuests.quests : []);
-      const regionArr = Array.isArray(rawRegions?.quests) ? rawRegions.quests : (Array.isArray(rawRegions) ? rawRegions : []);
-      const regionMap = new Map();
-      for (const r of regionArr) {
-        if (r?.id) regionMap.set(String(r.id), r);
-      }
+      const regionMap = regionsData.regionMap;
 
       const allQuests = [];
       const countryStats = new Map();

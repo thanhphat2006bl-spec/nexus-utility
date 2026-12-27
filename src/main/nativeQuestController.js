@@ -1,6 +1,7 @@
 'use strict';
 const { runVerifiedQuest } = require('./verifiedQuestRunner');
 const { randomUUID } = require('node:crypto');
+const { evaluateQuestRegion, serializeRegionMap } = require('./questRegionFilter');
 
 function claimPlatformForQuest(quest, options = {}) {
   if (Number.isInteger(options.platform)) return options.platform;
@@ -133,7 +134,12 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
     drip.busy = true;
     try {
       const settings = require('../shared/questSettings').resolveAccount(this.store.getSettings(), account);
-      const list = await cdp.evaluate(S.listCandidatesSnippet(settings.orbOnly, settings.queueOrder));
+      const regionCtx = (await this.getRegionContext?.().catch(() => null)) || { currentCountry: null, regionMap: null };
+      const serializedRegions = serializeRegionMap(regionCtx.regionMap);
+      const list = await cdp.evaluate(S.listCandidatesSnippet(settings.orbOnly, settings.queueOrder, {
+        currentCountry: regionCtx.currentCountry,
+        regionMap: serializedRegions,
+      }));
       if (!current() || !list?.ok || drip.paused) return;
       if (settings.autoClaim === true && Array.isArray(list.claimable) && list.claimable.length && account.discordId) {
         inst.autoClaimAttempted ||= new Set();
@@ -160,7 +166,14 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
           }
         }
       }
-      const byId = new Map((list.candidates || []).map(q => [q.id, q]));
+      const byId = new Map();
+      for (const q of (list.candidates || [])) {
+        if (!q?.id) continue;
+        const regEval = q.outOfRegion
+          ? { outOfRegion: true }
+          : evaluateQuestRegion(q, regionCtx.regionMap, regionCtx.currentCountry);
+        if (!regEval.outOfRegion) byId.set(q.id, q);
+      }
       drip.queue = drip.queue.filter(id => byId.has(id) && !this.questExcluded(inst, id));
       drip.pending = [...drip.queue];
       drip.retryState ||= new Map();
@@ -182,9 +195,40 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         const reservation = this.questRetryBudget?.reserveEnrollment(inst.id, enrollmentIntervalMs);
         if (reservation && !reservation.ok) return;
         drip.nextEnrollAt = reservation?.until || now + enrollmentIntervalMs;
-        const enrolled = await cdp.evaluate(S.enrollOneSnippet(quest.id));
+        const enrolled = await cdp.evaluate(S.enrollOneSnippet(quest.id, {
+          currentCountry: regionCtx.currentCountry,
+          regionMap: serializedRegions,
+        }));
         if (!current()) return;
-        if (!enrolled?.ok || !enrolled.enrolled) { this.log(inst, '⚠ Không thể xác minh đăng ký nhiệm vụ; sẽ kiểm tra lại: ' + quest.name); return; }
+        if (!enrolled?.ok || !enrolled.enrolled) {
+          const reason = String(enrolled?.reason || '');
+          const isPerQuest403 = !inst.trafficHold && !inst.requestNote && (
+            enrolled?.status === 403 ||
+            inst.enroll403Streak?.has?.(quest.id) ||
+            /403|ineligible|not-eligible/i.test(reason) ||
+            (reason === 'enroll-unknown_error' && !(Date.now() < (inst.rateLimitedUntil || 0)) && (!enrolled?.status || enrolled.status < 500))
+          );
+          if (isPerQuest403) {
+            if (reservation?.ok) this.questRetryBudget?.settleEnrollment?.(inst.id, reservation, enrollmentIntervalMs, false);
+            drip.nextEnrollAt = reservation?.previous || 0;
+            if (!this.questExcluded?.(inst, quest.id)) {
+              inst.questRunSummary.skipped++;
+              if (typeof this.skipQueuedQuest === 'function') {
+                this.skipQueuedQuest(inst, quest, 'do không đủ điều kiện hoặc bị từ chối đăng ký (' + (reason || 'HTTP 403') + ')', reason || 'enroll-403');
+              } else {
+                drip.queue = drip.queue.filter(id => id !== quest.id);
+                drip.pending = [...drip.queue];
+                this.forgetQueueQuests?.(inst, [quest.id]);
+              }
+            }
+            return;
+          }
+          if (!inst.trafficHold && !inst.requestNote) {
+            this.log(inst, '⚠ Không thể xác minh đăng ký nhiệm vụ; sẽ kiểm tra lại: ' + quest.name);
+          }
+          return;
+        }
+        inst.enroll403Streak?.clear?.();
         inst.dailyEnrollTimestamps.push(now);
 
         return;

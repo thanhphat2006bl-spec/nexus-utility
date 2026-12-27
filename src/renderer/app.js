@@ -540,12 +540,35 @@ function questProgress(quest, snapshot) {
   return { pct: elapsedSec, ratio, target, running, complete, stale: false, confirming };
 }
 
+function isQuestOutOfRegion(q) {
+  return !!(q && q.outOfRegion === true && !q.enrolledAt && !q.completedAt && !q.claimedAt);
+}
+
+function getQueueableQuestsForAccount(id, snap) {
+  const lastState = snap && snap.lastState;
+  if (!lastState || !Array.isArray(lastState.quests)) return [];
+  const account = state.accounts.find(a => a.id === id);
+  const ignoredSet = new Set(Array.isArray(account?.ignoredQuests) ? account.ignoredQuests.map(String) : []);
+  const orbOnly = questSettingsForAccount(id).orbOnly;
+  if (usesDiscordQuestList(snap, orbOnly)) return [];
+  return lastState.quests.filter(q =>
+    !q.expired &&
+    !q.completedAt &&
+    !q.claimedAt &&
+    !isQuestOutOfRegion(q) &&
+    q.queueable !== false &&
+    q.supported !== false &&
+    (!orbOnly || q.isOrb) &&
+    !ignoredSet.has(String(q.id))
+  );
+}
+
 function usesDiscordQuestList(snapshot, orbOnly) {
   const catalogue = snapshot?.lastState;
   if (!snapshot?.connected || snapshot.status !== "ready" || !catalogue?.questsLoaded) return false;
   if (catalogue.settings?.autoCompleteRulesEmpty === true) return true;
 
-  const available = (catalogue.quests || []).filter(q => !q.expired && !q.completedAt && !q.claimedAt);
+  const available = (catalogue.quests || []).filter(q => !q.expired && !q.completedAt && !q.claimedAt && !isQuestOutOfRegion(q));
   const matching = orbOnly ? available.filter(q => q.isOrb) : available;
   const candidates = matching.length ? matching : available;
   return candidates.length > 0 && candidates.every(q => q.queueable === false);
@@ -1245,10 +1268,12 @@ function updateStats(id, refs, snap) {
   const useDiscord = usesDiscordQuestList(snap, orbOnly);
   const open = known
     ? lastState.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt &&
+      !isQuestOutOfRegion(q) &&
       (useDiscord || q.queueable !== false) && (!orbOnly || q.isOrb))
     : [];
   const openOrbs = open.reduce((sum, q) => sum + (q.orbQuantity || 0), 0);
-  const queueableOrbs = open.filter(q => q.supported !== false).reduce((sum, q) => sum + (q.orbQuantity || 0), 0);
+  const queueableQuests = known ? getQueueableQuestsForAccount(id, snap) : [];
+  const queueableOrbs = queueableQuests.reduce((sum, q) => sum + (q.orbQuantity || 0), 0);
   const showQueue = !!(known && queueableOrbs && !useDiscord);
 
   const statsSig = [
@@ -1259,6 +1284,7 @@ function updateStats(id, refs, snap) {
     nitro ? `${nitro.days}:${nitro.toNext}:${nitro.stale ? 1 : 0}` : "",
     known ? open.length : "?",
     openOrbs,
+    queueableQuests.length,
     queueableOrbs,
     showQueue ? 1 : 0,
   ].join("|");
@@ -1586,9 +1612,10 @@ function updateDynamic(id) {
   const live = info.connected && !locked;
   const queued = (snap && snap.queued) || 0;
   const paused = !!(snap && snap.paused);
-  refs.btnQueue.disabled = !live || state.busy.has(id) || usesDiscordQuestList(snap);
-
   const lastState = snap && snap.lastState;
+  const questsLoaded = !!(lastState?.questsLoaded || (Array.isArray(lastState?.quests) && lastState.quests.length > 0));
+  const noEligibleQuests = questsLoaded && getQueueableQuestsForAccount(id, snap).length === 0;
+  refs.btnQueue.disabled = !live || state.busy.has(id) || usesDiscordQuestList(snap) || noEligibleQuests;
   const completing = !!(lastState && lastState.questify && (lastState.questify.active || []).length);
   const coolingDown = paused && snap?.requestPauseKind === 'rate-limit' && snap.rateLimitedUntil > Date.now();
   const togglingQueue = state.queueToggles.has(id);
@@ -1864,7 +1891,7 @@ function _renderQuestsInternal(id, refs) {
   const search = (state.questSearch || "").trim().toLowerCase();
   const filterTab = state.questFilter || "all";
   const ignoredSet = new Set(Array.isArray(account?.ignoredQuests) ? account.ignoredQuests.map(String) : []);
-  const ignoredCount = effectiveQuests.filter(q => ignoredSet.has(String(q.id))).length;
+  const ignoredCount = effectiveQuests.filter(q => !q.expired && !isQuestOutOfRegion(q) && ignoredSet.has(String(q.id))).length;
   const ignoredBtn = refs.filterBtns?.find(b => b.dataset.filter === "ignored");
   if (ignoredBtn) ignoredBtn.textContent = ignoredCount ? `Đã ẩn (${ignoredCount})` : "Đã ẩn";
 
@@ -1878,6 +1905,7 @@ function _renderQuestsInternal(id, refs) {
 
   let filtered = effectiveQuests.filter(q => {
     if (q.expired) return false;
+    if (isQuestOutOfRegion(q)) return false;
     const isIgnored = ignoredSet.has(String(q.id));
     if (filterTab === "ignored") return isIgnored;
     if (isIgnored) return false;
@@ -2016,7 +2044,8 @@ function _renderQuestsInternal(id, refs) {
     refs._rowMap?.clear();
     tbody.innerHTML = "";
     const loaded = !!(stateData && stateData.questsLoaded) || effectiveQuests.length > 0;
-    const filteredOut = loaded && effectiveQuests.length > 0;
+    const visibleQuests = effectiveQuests.filter(q => !q.expired && !isQuestOutOfRegion(q));
+    const filteredOut = loaded && visibleQuests.length > 0;
     tbody.innerHTML =
       '<tr><td colspan="5" class="empty">' +
       (snap && snap.status === "blocked"
@@ -2361,7 +2390,7 @@ function _renderQuestsInternal(id, refs) {
           const idx = state.accounts.findIndex(a => a.id === id);
           if (idx >= 0) state.accounts[idx] = res.account;
           toast(res.ignored ? "Đã ẩn nhiệm vụ và sẽ không thêm vào hàng đợi." : "Đã hiện lại nhiệm vụ trong danh sách.");
-          updateQuests(id, refs);
+          updateDynamic(id);
         } else {
           toast(res?.error || "Thao tác thất bại.", "err");
         }
