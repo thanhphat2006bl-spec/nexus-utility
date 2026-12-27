@@ -7,6 +7,7 @@ window.getActiveOrbAccount = () => state.active;
 const state = {
   accounts: [],
   settings: {},
+  bootHardwareAcceleration: null,
   snapshots: new Map(),
   active: null,
   busy: new Set(),
@@ -4669,11 +4670,24 @@ function selectSettingsTab(tab) {
 
 }
 
+function updateHardwareAccelerationRelaunchNotice() {
+  const row = document.getElementById('setting-hw-relaunch-row');
+  const btn = document.getElementById('btn-relaunch-app');
+  if (!row || !btn) return;
+  const current = state.settings.hardwareAcceleration !== false;
+  const needsRestart = typeof state.bootHardwareAcceleration === 'boolean' && current !== state.bootHardwareAcceleration;
+  row.hidden = !needsRestart;
+  btn.hidden = !needsRestart;
+}
+
 function updateSettingsDisabled() {
   const custom=!!settingsEditor.accountId,enabled=settingsEditor.account?.questSettings?.enabled===true;
   document.getElementById('quest-settings-fields').disabled=settingsEditor.saving||(custom&&!enabled);
   document.getElementById('set-quest-override').disabled=settingsEditor.saving;
-  for(const id of ['set-startup','set-automatic-errors'])document.getElementById(id).disabled=custom||settingsEditor.saving;
+  for(const id of ['set-startup','set-automatic-errors','setting-hardware-acceleration']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = custom || settingsEditor.saving;
+  }
   for(const item of document.querySelectorAll('#queue-order .rank-item'))item.draggable=!document.getElementById('quest-settings-fields').disabled;
   const badgeUnavailable = state.capabilities?.badgeVariety !== true;
   const badgeOverride = document.getElementById('set-badge-override');
@@ -4759,6 +4773,9 @@ function paintSettings() {
   const qIntEl = document.getElementById('set-quest-interval');
   if (qIntEl) qIntEl.value = state.settings.questCheckInterval || 'manual';
   document.getElementById('set-automatic-errors').checked=state.settings.automaticErrorReports!==false;
+  const hwAccelEl = document.getElementById('setting-hardware-acceleration');
+  if (hwAccelEl) hwAccelEl.checked = state.settings.hardwareAcceleration !== false;
+  updateHardwareAccelerationRelaunchNotice();
   document.getElementById('set-queue-on-launch').checked=quest.queueAllOnLaunch;
   document.getElementById('set-auto-queue-new').checked=quest.autoQueueNew;
   document.getElementById('set-auto-claim').checked=quest.autoClaim;
@@ -4808,7 +4825,9 @@ async function openSettings(accountId=null,initialTab='quests') {
       !accountId?bridge.invoke('app:updateStatus').catch(()=>null):null,
     ]);
     if(epoch!==settingsEditor.epoch)return;
-    state.settings=global;state.capabilities=capabilities;settingsEditor.account=account;if(account)acceptSettingsAccount(account);
+    state.settings=global;
+    if(state.bootHardwareAcceleration===null)state.bootHardwareAcceleration=global.hardwareAcceleration!==false;
+    state.capabilities=capabilities;settingsEditor.account=account;if(account)acceptSettingsAccount(account);
     if(updateStatus)renderUpdateBar(updateStatus);
     settingsFeedback('');paintSettings();
     const dialog=document.getElementById('settings-dialog');dialog.dataset.settingsEpoch=String(epoch);if(!dialog.open)dialog.showModal();
@@ -5760,6 +5779,17 @@ function openGlobalQuestsDialog() {
     });
   }
   wireSetting('set-automatic-errors', 'automaticErrorReports');
+  wireSetting('setting-hardware-acceleration', 'hardwareAcceleration');
+  document.getElementById('btn-relaunch-app')?.addEventListener('click', async ev => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    try {
+      await bridge.invoke('app:relaunch');
+    } catch (err) {
+      btn.disabled = false;
+      toast(settingsError(err, 'Không thể khởi động lại ứng dụng.'), 'err');
+    }
+  });
   document.getElementById("btn-pause-all").addEventListener("click", e => queueActionAll(e.currentTarget, "quests:pauseAll", "tạm dừng"));
   document.getElementById("btn-resume-all").addEventListener("click", e => queueActionAll(e.currentTarget, "quests:resumeAll", "tiếp tục"));
   document.getElementById("btn-clear-all").addEventListener("click", e => queueActionAll(e.currentTarget, "quests:clearAll", "xóa"));
@@ -5798,6 +5828,7 @@ function openGlobalQuestsDialog() {
   }
 
   state.settings = await bridge.invoke("app:getSettings");
+  state.bootHardwareAcceleration = state.settings.hardwareAcceleration !== false;
   window.AppLanguage.start(state.settings.language);
   if (!state.settings.automaticErrorReportsNoticeSeen) {
     const enabled = state.settings.automaticErrorReports !== false;

@@ -267,6 +267,18 @@
             <span class="switch-text"><b>Tự động gửi báo cáo lỗi kỹ thuật</b>
               <em>Gửi báo cáo ẩn danh giúp chúng tôi khắc phục sự cố. Bạn có thể tắt bất cứ lúc nào.</em></span>
           </label>
+          <div class="setting-hw-group">
+            <label class="switch row">
+              <input type="checkbox" id="setting-hardware-acceleration" />
+              <span class="track"></span>
+              <span class="switch-text"><b>Tăng tốc phần cứng (GPU)</b>
+                <em>Tắt mục này rồi khởi động lại ứng dụng nếu gặp lỗi sai màu (xanh cyan) hoặc nhòe giao diện trên một số card/driver Windows.</em></span>
+            </label>
+            <div id="setting-hw-relaunch-row" class="setting-hw-relaunch" hidden>
+              <span>Thay đổi tăng tốc phần cứng cần khởi động lại ứng dụng để có hiệu lực.</span>
+              <button type="button" class="ghost small" id="btn-relaunch-app" hidden>Khởi động lại ứng dụng</button>
+            </div>
+          </div>
           <div class="settings-vpn-box" style="margin-top:14px; padding:14px; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); display:flex; align-items:center; justify-content:space-between; gap:12px;">
             <div>
               <b style="display:block; font-size:13px;">VPN Chia luồng (Split Tunneling)</b>

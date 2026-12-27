@@ -16,12 +16,12 @@
 
 <!-- Badges -->
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.1--beta-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
+  <img src="https://img.shields.io/badge/version-1.0.2-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/installer-Windows%20NSIS-f97316?style=for-the-badge&logo=electron&logoColor=white" alt="Windows NSIS" />
   <img src="https://img.shields.io/badge/updates-GitHub%20Auto--Update-6366f1?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Auto-Update" />
-  <img src="https://img.shields.io/badge/tests-56%2F56%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-64%2F64%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
   <img src="https://img.shields.io/badge/telemetry-ZERO-14b8a6?style=for-the-badge" alt="Zero Telemetry" />
 </p>
 
@@ -144,10 +144,10 @@
 # Install dependencies / Cài đặt thư viện phụ thuộc
 npm install
 
-# Syntax and runtime dependency check (119 JS files) / Kiểm tra cú pháp & phụ thuộc
+# Syntax and runtime dependency check (120 JS files) / Kiểm tra cú pháp & phụ thuộc
 npm run check
 
-# Run offline unit tests (56/56 passing) / Chạy unit test ngoại tuyến
+# Run offline unit tests (64/64 passing) / Chạy unit test ngoại tuyến
 npm test
 
 # Start application in development mode / Chạy ứng dụng ở chế độ phát triển
@@ -177,7 +177,7 @@ nexus-utility/
 ├── LICENSE                      # MIT License
 ├── README.md                    # English / Vietnamese documentation
 ├── scripts/
-│   ├── check.cjs                # JS syntax & runtime dependency checker (119 files)
+│   ├── check.cjs                # JS syntax & runtime dependency checker (120 files)
 │   ├── executable-integrity.cjs # Bundle integrity helper
 │   ├── package.cjs              # app.asar packaging & hash updater
 │   ├── portable.cjs             # Portable packaging script
@@ -188,7 +188,7 @@ nexus-utility/
 │   ├── main/                    # Electron main process (quests, updater, discordTraffic, ipc, store...)
 │   ├── shared/                  # Language dictionaries (11 languages) & quest settings
 │   └── renderer/                # UI (index.html, app.js, redesign.css, profile-maker, assets/)
-└── tests/                       # 56 offline unit tests across 8 test suites
+└── tests/                       # 64 offline unit tests across 9 test suites
 ```
 
 ---

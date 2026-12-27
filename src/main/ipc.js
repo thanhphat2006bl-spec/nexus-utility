@@ -138,10 +138,12 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
     return store.toPublic(account);
   });
   ipcMain.handle("app:setSettings", (_e, patch) => {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Cài đặt không hợp lệ.');
     if (patch.language !== undefined && !Object.hasOwn(require('../shared/languages').names, patch.language)) throw Error('Ngôn ngữ không hợp lệ.');
     if (patch.automaticErrorReports !== undefined && typeof patch.automaticErrorReports !== 'boolean') throw new Error('Cài đặt báo cáo lỗi không hợp lệ.');
     if (patch.orbOnly !== undefined && typeof patch.orbOnly !== 'boolean') throw new Error('Bộ lọc nhiệm vụ không hợp lệ.');
     if (patch.autoClaim !== undefined && typeof patch.autoClaim !== 'boolean') throw new Error('Cài đặt tự động nhận thưởng không hợp lệ.');
+    if (patch.hardwareAcceleration !== undefined && typeof patch.hardwareAcceleration !== 'boolean') throw new Error('Cài đặt tăng tốc phần cứng không hợp lệ.');
 
     if (patch.startWithWindows !== undefined) {
       const startup = {
@@ -155,6 +157,12 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
     store.setSettings(patch);
     manager.automaticReports?.settingsChanged();
     return store.getSettings();
+  });
+
+  ipcMain.handle("app:relaunch", () => {
+    app.relaunch();
+    app.quit();
+    return { ok: true };
   });
 
   ipcMain.handle("app:clientStatus", () => (getClientStatus ? getClientStatus() : { ok: true }));

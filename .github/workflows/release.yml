@@ -40,6 +40,9 @@ jobs:
           if ($ver -eq '1.0.1') {
             $title = "Nexus Utility v1.0.1 Beta"
             $notes = "Nexus Utility v1.0.1 Beta — UI refinements, Mixi Gaming & By ThanhPhat branding credit, and seamless auto-update from v1.0.0."
+          } elseif ($ver -eq '1.0.2') {
+            $title = "Nexus Utility v1.0.2"
+            $notes = "Nexus Utility v1.0.2 — Fixes Windows cyan GPU compositing glitch and adds a Settings toggle for GPU hardware acceleration."
           } else {
             $title = "Nexus Utility v$ver"
             $notes = "Nexus Utility v$ver Windows NSIS release."

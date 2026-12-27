@@ -22,6 +22,7 @@ const DEFAULTS = {
 
     autoQueueNew: false,
     autoClaim: false,
+    hardwareAcceleration: true,
 
     queueOrder: ["reward", "speed", "date"],
   },

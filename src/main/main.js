@@ -127,13 +127,27 @@ function createWindow() {
 
 if (process.platform === 'win32') app.setAppUserModelId(WIN_ICON_INFO ? WIN_ICON_INFO.appId : "com.nexusutility.app");
 
-if (process.platform === 'win32') {
-  // Keep hardware GPU compositing enabled for smooth 60/120+ FPS UI rendering;
-  // background Discord processes remain lightweight/GPU-disabled in instanceManager.js.
-  app.commandLine.appendSwitch('enable-gpu-rasterization');
-  app.commandLine.appendSwitch('disable-gpu-sandbox');
-  app.commandLine.appendSwitch('no-sandbox');
+function applyHardwareAccelerationPreference({ electronApp = app, argv = process.argv, fsImpl = fs } = {}) {
+  let disableGpu = Array.isArray(argv) && argv.includes("--disable-gpu");
+  if (!disableGpu) {
+    try {
+      const dataDir = electronApp.isPackaged
+        ? path.join(electronApp.getPath("userData"), "data")
+        : path.join(electronApp.getAppPath(), "data");
+      const raw = JSON.parse(fsImpl.readFileSync(path.join(dataDir, "accounts.json"), "utf8"));
+      disableGpu = raw?.settings?.hardwareAcceleration === false;
+    } catch {
+      disableGpu = false;
+    }
+  }
+  if (disableGpu) {
+    electronApp.disableHardwareAcceleration();
+    electronApp.commandLine.appendSwitch("disable-gpu");
+  }
+  return disableGpu;
 }
+
+applyHardwareAccelerationPreference();
 
 app.whenReady().then(() => {
   if (!primaryInstance) return;
