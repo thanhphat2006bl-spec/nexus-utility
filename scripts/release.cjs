@@ -5,6 +5,7 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const DEFAULT_OWNER = 'thanhphat2006bl-spec';
 const DEFAULT_REPO = 'nexus-utility';
+const USER_AGENT = 'nexus-utility-release-script';
 
 function printUsage() {
   console.log(`Usage: node scripts/release.cjs [options]
@@ -12,6 +13,7 @@ function printUsage() {
 Options:
   --dry-run             Run checks/tests and print the release plan without building or publishing
   --build-only          Run checks/tests and build the NSIS installer locally without publishing
+  --skip-checks         Skip running check.cjs and tests (useful in CI after separate check/test steps)
   --draft               Publish the GitHub release as a draft
   --notes <text>        Custom release notes body
   --notes-file <path>   Read release notes body from a UTF-8 file
@@ -23,6 +25,7 @@ function parseArgs(argv) {
   const opts = {
     dryRun: false,
     buildOnly: false,
+    skipChecks: false,
     draft: false,
     notes: '',
     help: false,
@@ -34,6 +37,8 @@ function parseArgs(argv) {
       opts.dryRun = true;
     } else if (arg === '--build-only') {
       opts.buildOnly = true;
+    } else if (arg === '--skip-checks') {
+      opts.skipChecks = true;
     } else if (arg === '--draft') {
       opts.draft = true;
     } else if (arg === '--notes') {
@@ -178,17 +183,18 @@ function parseRemoteArtifactName(latestYmlPath, fallbackExeName) {
 }
 
 async function githubApi(token, apiPath, options = {}) {
-  const url = `https://api.github.com${apiPath}`;
+  const url = apiPath.startsWith('https://') ? apiPath : `https://api.github.com${apiPath}`;
   const res = await fetch(url, {
     method: options.method || 'GET',
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
-      'User-Agent': `${cfgUserAgent()}`,
+      'User-Agent': USER_AGENT,
       'X-GitHub-Api-Version': '2022-11-28',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+      ...(options.json ? { 'Content-Type': 'application/json' } : {}),
     },
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: options.json ? JSON.stringify(options.json) : options.body,
   });
 
   if (!res.ok) {
@@ -198,29 +204,103 @@ async function githubApi(token, apiPath, options = {}) {
   return res.status === 204 ? null : res.json();
 }
 
-function cfgUserAgent() {
-  return 'nexus-utility-release-script';
+async function ensureSingleDraftRelease(cfg, token, notes) {
+  const releases = await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases?per_page=100`);
+  const matching = releases.filter(r => r.tag_name === cfg.tag || r.tag_name === cfg.version);
+  const title = `${cfg.productName} ${cfg.tag}`;
+  const body = notes || title;
+
+  if (matching.length > 1) {
+    console.log(`[release] Found ${matching.length} releases for ${cfg.tag}; removing ${matching.length - 1} duplicate(s)...`);
+    for (const dup of matching.slice(1)) {
+      await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases/${dup.id}`, { method: 'DELETE' });
+    }
+  }
+
+  if (matching.length >= 1) {
+    const primary = matching[0];
+    return githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases/${primary.id}`, {
+      method: 'PATCH',
+      json: {
+        tag_name: cfg.tag,
+        name: title,
+        body,
+        draft: true,
+        prerelease: false,
+      },
+    });
+  }
+
+  return githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases`, {
+    method: 'POST',
+    json: {
+      tag_name: cfg.tag,
+      name: title,
+      body,
+      draft: true,
+      prerelease: false,
+    },
+  });
 }
 
-async function updateReleaseNotesWithToken(cfg, token, notes, draft) {
-  const releases = await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases?per_page=30`);
-  const target = releases.find(r => r.tag_name === cfg.tag || r.tag_name === cfg.version);
-  if (!target) {
-    throw new Error(`Published release for tag ${cfg.tag} was not found on ${cfg.owner}/${cfg.repo}.`);
+async function uploadReleaseAsset(cfg, token, release, filePath, remoteName, contentType) {
+  const existingAssets = Array.isArray(release.assets)
+    ? release.assets
+    : await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases/${release.id}/assets?per_page=100`);
+
+  for (const asset of existingAssets) {
+    if (asset.name === remoteName) {
+      await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases/assets/${asset.id}`, { method: 'DELETE' });
+    }
   }
 
-  const patch = {
-    name: `${cfg.productName} ${cfg.tag}`,
-    body: notes,
-  };
-  if (draft) {
-    patch.draft = true;
+  const baseUploadUrl = release.upload_url.replace(/\{[^}]*\}$/, '');
+  const uploadUrl = `${baseUploadUrl}?name=${encodeURIComponent(remoteName)}`;
+  const payload = fs.readFileSync(filePath);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await githubApi(token, uploadUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': contentType,
+          'Content-Length': String(payload.length),
+        },
+        body: payload,
+      });
+      return;
+    } catch (err) {
+      if (attempt === 3) throw err;
+      await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+    }
+  }
+}
+
+async function publishWithToken(cfg, artifacts, opts, token) {
+  const remoteExeName = parseRemoteArtifactName(artifacts.latestYml, cfg.exeName);
+  const remoteBlockmapName = `${remoteExeName}.blockmap`;
+
+  console.log(`[release] Preparing single GitHub release for ${cfg.tag} on ${cfg.owner}/${cfg.repo}...`);
+  const draftRelease = await ensureSingleDraftRelease(cfg, token, opts.notes);
+
+  const uploads = [
+    { filePath: artifacts.exe, remoteName: remoteExeName, contentType: 'application/octet-stream' },
+    { filePath: artifacts.blockmap, remoteName: remoteBlockmapName, contentType: 'application/octet-stream' },
+    { filePath: artifacts.latestYml, remoteName: cfg.latestYmlName, contentType: 'text/yaml' },
+  ];
+
+  for (const item of uploads) {
+    console.log(`[release] Uploading ${item.remoteName}...`);
+    await uploadReleaseAsset(cfg, token, draftRelease, item.filePath, item.remoteName, item.contentType);
   }
 
-  await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases/${target.id}`, {
-    method: 'PATCH',
-    body: patch,
-  });
+  if (!opts.draft) {
+    console.log(`[release] Publishing release ${cfg.tag} (draft -> false)...`);
+    await githubApi(token, `/repos/${cfg.owner}/${cfg.repo}/releases/${draftRelease.id}`, {
+      method: 'PATCH',
+      json: { draft: false },
+    });
+  }
 }
 
 function publishWithGhCli(cfg, artifacts, opts) {
@@ -250,8 +330,8 @@ function publishWithGhCli(cfg, artifacts, opts) {
       '--repo', repoSlug,
       '--title', `${cfg.productName} ${cfg.tag}`,
       '--notes', notes,
+      '--draft',
     ];
-    if (opts.draft) createArgs.push('--draft');
     const createRes = spawnSync('gh', createArgs, { stdio: 'inherit', windowsHide: true });
     if (createRes.error || createRes.status !== 0) {
       throw createRes.error || new Error(`gh release create failed with status ${createRes.status}`);
@@ -269,6 +349,16 @@ function publishWithGhCli(cfg, artifacts, opts) {
   const uploadRes = spawnSync('gh', uploadArgs, { stdio: 'inherit', windowsHide: true });
   if (uploadRes.error || uploadRes.status !== 0) {
     throw uploadRes.error || new Error(`gh release upload failed with status ${uploadRes.status}`);
+  }
+
+  if (!opts.draft && view.status !== 0) {
+    const publishRes = spawnSync('gh', ['release', 'edit', cfg.tag, '--repo', repoSlug, '--draft=false'], {
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+    if (publishRes.error || publishRes.status !== 0) {
+      throw publishRes.error || new Error(`gh release publish failed with status ${publishRes.status}`);
+    }
   }
 }
 
@@ -288,7 +378,9 @@ async function main() {
     return;
   }
 
-  runChecksAndTests();
+  if (!opts.skipChecks) {
+    runChecksAndTests();
+  }
 
   if (opts.dryRun) {
     const authLabel = auth.method === 'token'
@@ -302,7 +394,7 @@ async function main() {
     console.log(`  Tag:          ${cfg.tag} (version ${cfg.version})`);
     console.log(`  Output dir:   ${cfg.outputDir}`);
     console.log(`  Artifacts:    ${cfg.exeName}, ${cfg.blockmapName}, ${cfg.latestYmlName}`);
-    console.log(`  Mode:         ${opts.buildOnly ? 'build-only' : opts.draft ? 'draft release' : 'published release'}`);
+    console.log(`  Mode:         ${opts.buildOnly ? 'build-only' : opts.draft ? 'draft release' : 'atomic single published release'}`);
     console.log(`  Custom notes: ${opts.notes ? 'yes' : 'no (default)'}`);
     console.log(`  GitHub auth:  ${authLabel}`);
     console.log('[release:dry-run] Checks & tests passed. No installer built and nothing uploaded.');
@@ -310,11 +402,11 @@ async function main() {
   }
 
   const cliPath = getElectronBuilderCli();
+  console.log('[release] Building NSIS installer (--publish never)...');
+  runNode([cliPath, '--win', 'nsis', '--publish', 'never']);
+  const artifacts = verifyArtifacts(cfg);
 
   if (opts.buildOnly) {
-    console.log('[release] Building NSIS installer (--publish never)...');
-    runNode([cliPath, '--win', 'nsis', '--publish', 'never']);
-    const artifacts = verifyArtifacts(cfg);
     console.log('[release] Build complete:');
     for (const filePath of Object.values(artifacts)) {
       const sizeMiB = (fs.statSync(filePath).size / 1048576).toFixed(2);
@@ -324,33 +416,14 @@ async function main() {
   }
 
   if (auth.method === 'token') {
-    console.log(`[release] Building and publishing ${cfg.tag} to ${cfg.owner}/${cfg.repo} via electron-builder...`);
-    const ebEnv = {
-      GH_TOKEN: auth.token,
-      EP_GH_IGNORE_TIME: 'true',
-      ...(opts.draft ? { EP_DRAFT: 'true' } : {}),
-    };
-    runNode([cliPath, '--win', 'nsis', '--publish', 'always'], ebEnv);
-    const artifacts = verifyArtifacts(cfg);
-
-    if (opts.notes) {
-      console.log('[release] Updating release notes via GitHub REST API...');
-      await updateReleaseNotesWithToken(cfg, auth.token, opts.notes, opts.draft);
-    }
-
-    console.log(`[release] Published ${cfg.tag} to https://github.com/${cfg.owner}/${cfg.repo}/releases/tag/${cfg.tag}`);
-    console.log(`[release] Local artifacts verified in ${cfg.outputDir}: ${path.basename(artifacts.exe)}, ${path.basename(artifacts.blockmap)}, ${path.basename(artifacts.latestYml)}`);
-    return;
-  }
-
-  if (auth.method === 'gh') {
-    console.log('[release] Building NSIS installer (--publish never)...');
-    runNode([cliPath, '--win', 'nsis', '--publish', 'never']);
-    const artifacts = verifyArtifacts(cfg);
+    await publishWithToken(cfg, artifacts, opts, auth.token);
+  } else if (auth.method === 'gh') {
     console.log(`[release] Publishing ${cfg.tag} to ${cfg.owner}/${cfg.repo} via gh CLI...`);
     publishWithGhCli(cfg, artifacts, opts);
-    console.log(`[release] Published ${cfg.tag} to https://github.com/${cfg.owner}/${cfg.repo}/releases/tag/${cfg.tag}`);
   }
+
+  console.log(`[release] Published ${cfg.tag} to https://github.com/${cfg.owner}/${cfg.repo}/releases/tag/${cfg.tag}`);
+  console.log(`[release] Local artifacts verified in ${cfg.outputDir}: ${path.basename(artifacts.exe)}, ${path.basename(artifacts.blockmap)}, ${path.basename(artifacts.latestYml)}`);
 }
 
 main().catch(error => {
