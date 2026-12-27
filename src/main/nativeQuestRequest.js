@@ -116,7 +116,10 @@ async function nativeQuestRequest(input, environment) {
     if (!voice?.channelId) return { ok: false, reason: 'voice-required' };
     body.stream_key = voice.guildId ? `guild:${voice.guildId}:${voice.channelId}:${userId}` : `call:${voice.channelId}:${userId}`;
   } else if (operation === 'heartbeat' && (type === 'PLAY_ON_DESKTOP' || type === 'PLAY_ON_DESKTOP_V2')) {
-    if (!body.stream_key) body.stream_key = `call:${payload.application_id || id}:1`;
+    if (!body.stream_key) body.stream_key = `game:${payload.application_id || id}`;
+    if (body.application_id == null || body.application_id === '') delete body.application_id;
+  } else if (operation === 'heartbeat' && (type === 'PLAY_ON_PLAYSTATION' || type === 'PLAY_ON_XBOX' || type === 'PLAY_ON_CONSOLE')) {
+    if (body.application_id == null || body.application_id === '') delete body.application_id;
   }
   const latestTraffic = win.__orbDiscordTraffic?.snapshot?.() || win.__orbDiscordTraffic;
   if (!same()) return { ok: false, reason: failureReason() };
@@ -140,7 +143,8 @@ async function nativeQuestRequest(input, environment) {
     const res = await client.http.post(...(client.style === 'object' ? [{ url, body }] : [url, { body }]));
     if (!same()) return { ok: false, reason: failureReason() };
     if (res?.status === 429) return { ok: false, reason: 'cooldown', retryAt: parseRetryAt(res) };
-    if (res?.status === 401 || res?.status === 403) return { ok: false, reason: 'cooldown', status: res.status };
+    if (res?.status === 401) return { ok: false, reason: 'cooldown', status: 401 };
+    if (res?.status === 403) return { ok: false, reason: 'quest-forbidden', status: 403 };
     if (/captcha/i.test(JSON.stringify(res?.body || {}))) return { ok: false, reason: 'verification-required' };
     if (res?.status !== 200 || !res.body || typeof res.body !== 'object' || res.body.errors?.length) return { ok: false, reason: 'request-unconfirmed' };
     const status = res.body.user_status || res.body.userStatus || res.body;
@@ -151,6 +155,8 @@ async function nativeQuestRequest(input, environment) {
     if (receipts.size > 1000) receipts.delete(receipts.keys().next().value);
     return { ...snapshot(), ok: true };
   } catch (error) {
+    if (error?.status === 403 && !error?.orbTrafficBlocked) return { ok: false, reason: 'quest-forbidden', status: 403 };
+    if (error?.status === 401 || error?.orbTrafficBlocked) return { ok: false, reason: 'cooldown', ...(error?.status ? { status: error.status } : {}) };
     return { ok: false, reason: error?.status === 429 ? 'cooldown' : /captcha/i.test(String(error?.message || '')) ? 'verification-required' : 'request-unconfirmed',
       ...(error?.status === 429 ? { retryAt: parseRetryAt(null, error) } : {}) };
   }

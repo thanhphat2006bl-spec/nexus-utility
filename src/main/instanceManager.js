@@ -2757,7 +2757,8 @@ class InstanceManager {
   async watchRateLimits(inst) {
     const cdp = inst.cdp;
     if (inst.netWatch === cdp) return;
-    inst.enroll403Streak = new Set();
+    inst.quest403Streak = new Set();
+    inst.enroll403Streak = inst.quest403Streak;
     inst.balance403Warned = false;
     let enrollmentRefusal = null;
     const requestMethods = new Map();
@@ -2781,7 +2782,10 @@ class InstanceManager {
         const isBalance = !!questRoute[3];
 
         if (status >= 200 && status < 300) {
-          if (questAction === 'enroll') inst.enroll403Streak?.clear?.();
+          if (questAction === 'enroll' || questAction === 'heartbeat' || questAction === 'video-progress') {
+            inst.quest403Streak?.clear?.();
+            if (inst.enroll403Streak && inst.enroll403Streak !== inst.quest403Streak) inst.enroll403Streak.clear?.();
+          }
           return;
         }
         if (status < 400 || status > 599) return;
@@ -2807,8 +2811,11 @@ class InstanceManager {
             if (inst.cdp !== cdp) return;
             this.log(inst, `⚠ HTTP 403 tại ${methodPath} (${detail}).`);
           };
-          const readAndLog403 = (suffix = '') => {
-            const emitLog = detail => log403(suffix ? `${detail}; ${suffix}` : detail);
+          const readAndLog403 = (suffix = '', prefix = '') => {
+            const emitLog = detail => {
+              const body = prefix ? `${prefix} — ${detail}` : detail;
+              log403(suffix ? `${body}; ${suffix}` : body);
+            };
             if (typeof p.requestId === 'string' && typeof cdp.send === 'function') {
               Promise.resolve()
                 .then(() => cdp.send("Network.getResponseBody", { requestId: p.requestId }))
@@ -2827,20 +2834,27 @@ class InstanceManager {
             return;
           }
 
-          if (questAction === 'enroll' && questId) {
-            inst.enroll403Streak ||= new Set();
-            inst.enroll403Streak.add(questId);
-            const streakSize = inst.enroll403Streak.size;
+          if (questId && (questAction === 'enroll' || questAction === 'heartbeat' || questAction === 'video-progress')) {
+            const streak = inst.quest403Streak || inst.enroll403Streak || new Set();
+            inst.quest403Streak = streak;
+            inst.enroll403Streak = streak;
+            streak.add(questId);
+            const streakSize = streak.size;
+            const questLabel = this.questName?.(inst, questId) || questId;
             if (streakSize >= 2) {
-              readAndLog403(`${streakSize} nhiệm vụ liên tiếp bị từ chối đăng ký`);
+              readAndLog403(`${streakSize} nhiệm vụ liên tiếp bị từ chối`, questLabel);
               this.holdDiscordRequests(inst, { blocked: 403 }).catch(() => {});
               return;
             }
-            readAndLog403('bỏ qua nhiệm vụ này, tiếp tục hàng đợi');
+            readAndLog403('bỏ qua nhiệm vụ này, tiếp tục hàng đợi', questLabel);
             if (inst.drip && !this.questExcluded?.(inst, questId) &&
                 (inst.drip.queue?.includes(questId) || inst.drip.currentQuestId === questId)) {
+              const explanation = questAction === 'enroll'
+                ? 'do không đủ điều kiện hoặc bị từ chối đăng ký (HTTP 403)'
+                : 'do Discord từ chối tiến độ (HTTP 403)';
+              const reason = questAction === 'enroll' ? 'enroll-403' : 'quest-403';
               if (typeof this.skipQueuedQuest === 'function') {
-                this.skipQueuedQuest(inst, { id: questId, name: this.questName?.(inst, questId) || questId }, 'do không đủ điều kiện hoặc bị từ chối đăng ký (HTTP 403)', 'enroll-403');
+                this.skipQueuedQuest(inst, { id: questId, name: questLabel }, explanation, reason);
               } else {
                 removeQuestPicks(inst.drip, [questId]);
                 this.forgetQueueQuests?.(inst, [questId]);
@@ -3613,7 +3627,8 @@ class InstanceManager {
       }
       inst.trafficHold = null; inst.requestNote = null; inst.requestPauseKind = null; inst.holdSignature = null;
     }
-    inst.enroll403Streak?.clear?.();
+    inst.quest403Streak?.clear?.();
+    if (inst.enroll403Streak && inst.enroll403Streak !== inst.quest403Streak) inst.enroll403Streak.clear?.();
     inst.drip.paused = false;
     this.log(inst, "Đã tiếp tục hàng đợi.");
     this.emit("instance:drip", { id: inst.id, queued: inst.drip.queue.length, paused: false, requestNote: null, requestPauseKind: null });
@@ -4012,7 +4027,8 @@ class InstanceManager {
       inst.drip.timer = null;
     } else {
       if (inst.drip) inst.drip.awaitingRecoveryState = false;
-      inst.enroll403Streak?.clear?.();
+      inst.quest403Streak?.clear?.();
+      if (inst.enroll403Streak && inst.enroll403Streak !== inst.quest403Streak) inst.enroll403Streak.clear?.();
       inst.balance403Warned = false;
       this.stopDrip(inst, "đã dừng phiên", { clearQueue: true });
       if (inst.drip) inst.drip.currentQuestId = null;

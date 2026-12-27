@@ -175,16 +175,18 @@ test('single enroll 403 skips quest without holding; two consecutive different-q
   await flushMicrotasks();
 
   assert.equal(holds.length, 0);
+  assert.equal(inst.quest403Streak.size, 1);
   assert.equal(inst.enroll403Streak.size, 1);
   assert.deepEqual(inst.drip.queue, ['q2', 'q3']);
   assert.equal(manager.questExcluded(inst, 'q1'), true);
-  assert.ok(logs.some(l => l.includes('HTTP 403 tại POST /quests/q1/enroll') && l.includes('code=50001')));
+  assert.ok(logs.some(l => l.includes('HTTP 403 tại POST /quests/q1/enroll') && l.includes('Quest One — code=50001')));
 
   // Successful enroll 200 on q2 resets the streak (background GET /quests/@me 200 must not interfere)
   cdp.emit('Network.responseReceived', {
     requestId: 'q2-ok',
     response: { url: 'https://discord.com/api/v9/quests/q2/enroll', status: 200, headers: {} },
   });
+  assert.equal(inst.quest403Streak.size, 0);
   assert.equal(inst.enroll403Streak.size, 0);
 
   // Next single 403 on q2 does not trigger hold because streak was reset
@@ -195,7 +197,7 @@ test('single enroll 403 skips quest without holding; two consecutive different-q
   });
   await flushMicrotasks();
   assert.equal(holds.length, 0);
-  assert.equal(inst.enroll403Streak.size, 1);
+  assert.equal(inst.quest403Streak.size, 1);
   assert.deepEqual(inst.drip.queue, ['q3']);
 
   // Second consecutive different-quest enroll 403 on q3 -> holdDiscordRequests({ blocked: 403 })
@@ -207,10 +209,83 @@ test('single enroll 403 skips quest without holding; two consecutive different-q
   await flushMicrotasks();
   assert.equal(holds.length, 1);
   assert.deepEqual(holds[0], { blocked: 403 });
-  assert.equal(inst.enroll403Streak.size, 2);
+  assert.equal(inst.quest403Streak.size, 2);
 });
 
-test('quests/@me, video-progress, heartbeat, and claim-reward 403 trigger hold immediately and log safe Cloudflare/JSON details', async () => {
+test('single heartbeat or video-progress 403 skips quest without holding; two consecutive distinct-quest 403s trigger hold; 2xx resets streak', async () => {
+  const { manager, inst, cdp, logs, holds } = createWatchHarness({
+    bodies: {
+      h1: { body: JSON.stringify({ code: 40333, message: 'Forbidden progress' }), base64Encoded: false },
+      v1: { body: JSON.stringify({ code: 40333, message: 'Forbidden progress' }), base64Encoded: false },
+      v2: { body: JSON.stringify({ message: 'Video forbidden' }), base64Encoded: false },
+      h3: { body: JSON.stringify({ message: 'Heartbeat blocked' }), base64Encoded: false },
+    },
+  });
+  await manager.watchRateLimits(inst);
+
+  // 1st quest heartbeat 403 -> skip q1, do NOT hold
+  cdp.emit('Network.requestWillBeSent', { requestId: 'h1', request: { method: 'POST' } });
+  cdp.emit('Network.responseReceived', {
+    requestId: 'h1',
+    response: { url: 'https://discord.com/api/v9/quests/q1/heartbeat', status: 403, headers: {} },
+  });
+  await flushMicrotasks();
+
+  assert.equal(holds.length, 0);
+  assert.equal(inst.quest403Streak.size, 1);
+  assert.deepEqual(inst.drip.queue, ['q2', 'q3']);
+  assert.equal(manager.questExcluded(inst, 'q1'), true);
+  assert.ok(logs.some(l => l.includes('HTTP 403 tại POST /quests/q1/heartbeat') && l.includes('Quest One — code=40333')));
+
+  // Same quest (q1) retrying video-progress 403 must still count as 1 quest and NOT hold
+  cdp.emit('Network.requestWillBeSent', { requestId: 'v1', request: { method: 'POST' } });
+  cdp.emit('Network.responseReceived', {
+    requestId: 'v1',
+    response: { url: 'https://discord.com/api/v9/quests/q1/video-progress', status: 403, headers: {} },
+  });
+  await flushMicrotasks();
+  assert.equal(holds.length, 0);
+  assert.equal(inst.quest403Streak.size, 1);
+
+  // Background GET /quests/@me 200 must NOT reset quest403Streak
+  cdp.emit('Network.responseReceived', {
+    requestId: 'me-ok',
+    response: { url: 'https://discord.com/api/v9/quests/@me', status: 200, headers: {} },
+  });
+  assert.equal(inst.quest403Streak.size, 1);
+
+  // 200 on heartbeat resets quest403Streak
+  cdp.emit('Network.responseReceived', {
+    requestId: 'hb-ok',
+    response: { url: 'https://discord.com/api/v9/quests/q2/heartbeat', status: 200, headers: {} },
+  });
+  assert.equal(inst.quest403Streak.size, 0);
+
+  // 1st quest after reset: q2 video-progress 403 -> skip q2 without hold
+  cdp.emit('Network.requestWillBeSent', { requestId: 'v2', request: { method: 'POST' } });
+  cdp.emit('Network.responseReceived', {
+    requestId: 'v2',
+    response: { url: 'https://discord.com/api/v9/quests/q2/video-progress', status: 403, headers: {} },
+  });
+  await flushMicrotasks();
+  assert.equal(holds.length, 0);
+  assert.equal(inst.quest403Streak.size, 1);
+  assert.deepEqual(inst.drip.queue, ['q3']);
+  assert.ok(logs.some(l => l.includes('HTTP 403 tại POST /quests/q2/video-progress') && l.includes('Quest Two — message="Video forbidden"')));
+
+  // 2nd consecutive distinct quest: q3 heartbeat 403 -> holdDiscordRequests({ blocked: 403 })
+  cdp.emit('Network.requestWillBeSent', { requestId: 'h3', request: { method: 'POST' } });
+  cdp.emit('Network.responseReceived', {
+    requestId: 'h3',
+    response: { url: 'https://discord.com/api/v9/quests/q3/heartbeat', status: 403, headers: {} },
+  });
+  await flushMicrotasks();
+  assert.equal(holds.length, 1);
+  assert.deepEqual(holds[0], { blocked: 403 });
+  assert.equal(inst.quest403Streak.size, 2);
+});
+
+test('quests/@me and claim-reward 403 trigger hold immediately and log safe Cloudflare/JSON details', async () => {
   const routes = [
     {
       method: 'GET',
@@ -220,22 +295,6 @@ test('quests/@me, video-progress, heartbeat, and claim-reward 403 trigger hold i
       body: '<html><head><title>Just a moment...</title></head><body><div>secret-html-body</div></body></html>',
       expectMatch: /GET \/quests\/@me.*cloudflare.*title="Just a moment\.\.\.".*cf-ray=99aa11bb-SIN/,
       forbidSubstring: 'secret-html-body',
-    },
-    {
-      method: 'POST',
-      url: 'https://discord.com/api/v9/quests/q1/video-progress',
-      reqId: 'r-vid',
-      headers: {},
-      body: JSON.stringify({ code: 40333, message: 'Forbidden progress' }),
-      expectMatch: /POST \/quests\/q1\/video-progress.*code=40333/,
-    },
-    {
-      method: 'POST',
-      url: 'https://discord.com/api/v9/quests/q1/heartbeat',
-      reqId: 'r-hb',
-      headers: {},
-      body: JSON.stringify({ message: 'Heartbeat blocked' }),
-      expectMatch: /POST \/quests\/q1\/heartbeat.*message="Heartbeat blocked"/,
     },
     {
       method: 'POST',
@@ -305,10 +364,12 @@ test('dripTick removes quest and advances cleanly on per-quest enroll 403 withou
     { id: 'q403', name: 'Ineligible Quest', enrolled: false, taskTypes: ['WATCH_VIDEO'] },
     { id: 'qNext', name: 'Eligible Quest', enrolled: false, taskTypes: ['WATCH_VIDEO'] },
   ];
+  const streak = new Set(['q403']);
   const inst = {
     id: 'a',
     lifecycle: 1,
-    enroll403Streak: new Set(['q403']),
+    quest403Streak: streak,
+    enroll403Streak: streak,
     lastState: { quests: candidates },
     drip: { queue: ['q403', 'qNext'], pending: ['q403', 'qNext'], excluded: new Set(), paused: false, nextEnrollAt: 0 },
     cdp: {
@@ -333,13 +394,130 @@ test('dripTick removes quest and advances cleanly on per-quest enroll 403 withou
 
   await manager.dripTick(inst);
   assert.deepEqual(enrollCalls, ['ENROLL:q403', 'ENROLL:qNext']);
+  assert.equal(inst.quest403Streak.size, 0, 'successful enroll resets quest403Streak');
   assert.equal(inst.enroll403Streak.size, 0, 'successful enroll resets enroll403Streak');
   assert.ok(logs.some(l => l.includes('Ineligible Quest')));
 });
 
-test('resumeQueue resets enroll403Streak and dripTick preserves queue when trafficHold is set', async () => {
+test('dripTick skips on quest-forbidden or quest403Streak cooldown without 2-minute wait and advances to next quest', async () => {
+  const Manager = loadInstanceManager();
+  class FakeManager {}
+  installNativeQuestController(FakeManager, {
+    snippets: {
+      listCandidatesSnippet: () => 'LIST',
+    },
+    sleep: async () => {},
+  });
+  FakeManager.prototype.questExcluded = Manager.prototype.questExcluded;
+  FakeManager.prototype.forgetQueueQuests = Manager.prototype.forgetQueueQuests;
+  FakeManager.prototype.skipQueuedQuest = Manager.prototype.skipQueuedQuest;
+  FakeManager.prototype.emitQuestQueue = Manager.prototype.emitQuestQueue;
+  FakeManager.prototype.questName = Manager.prototype.questName;
+
+  const manager = new FakeManager();
+  const account = { id: 'a', discordId: '123456789012345678' };
+  const logs = [];
+  const emitted = [];
+  const ranQuests = [];
+  manager.store = { getAccount: () => account, getSettings: () => ({}) };
+  manager.requireAccountReady = () => null;
+  manager.log = (_i, msg) => logs.push(msg);
+  manager.emit = (type, payload) => emitted.push({ type, payload });
+  manager.runVideoQuest = async (_inst, quest) => {
+    ranQuests.push(quest.id);
+    if (quest.id === 'q403') return { ok: false, reason: 'quest-forbidden', progress: 0 };
+    if (quest.id === 'q403-cd') return { ok: false, reason: 'cooldown', progress: 0 };
+    return { ok: true, completed: true, progress: quest.taskTarget || 60 };
+  };
+
+  const candidates = [
+    { id: 'q403', name: 'Forbidden Video', enrolled: true, taskTypes: ['WATCH_VIDEO'], taskTarget: 60 },
+    { id: 'q403-cd', name: 'Streak Cooldown Video', enrolled: true, taskTypes: ['WATCH_VIDEO'], taskTarget: 60 },
+    { id: 'qNext', name: 'Good Video', enrolled: true, taskTypes: ['WATCH_VIDEO'], taskTarget: 60 },
+  ];
+  const inst = {
+    id: 'a',
+    lifecycle: 1,
+    quest403Streak: new Set(['q403-cd']),
+    lastState: { quests: candidates },
+    drip: { queue: ['q403', 'q403-cd', 'qNext'], pending: ['q403', 'q403-cd', 'qNext'], excluded: new Set(), paused: false },
+    cdp: {
+      connected: true,
+      evaluate: async code => (code === 'LIST' ? { ok: true, candidates } : { ok: false }),
+    },
+  };
+
+  await manager.dripTick(inst);
+  assert.deepEqual(ranQuests, ['q403']);
+  assert.deepEqual(inst.drip.queue, ['q403-cd', 'qNext']);
+  assert.equal(inst.drip.paused, false);
+  assert.equal(manager.questExcluded(inst, 'q403'), true);
+  assert.equal(logs.some(l => l.includes('chế độ chờ')), false, 'must not enter 2-minute wait');
+  assert.ok(emitted.some(e => e.type === 'instance:drip' && e.payload.questFailures?.some(f => f.questId === 'q403' && f.reason === 'quest-403')));
+
+  await manager.dripTick(inst);
+  assert.deepEqual(ranQuests, ['q403', 'q403-cd']);
+  assert.deepEqual(inst.drip.queue, ['qNext']);
+  assert.equal(inst.drip.paused, false);
+  assert.equal(manager.questExcluded(inst, 'q403-cd'), true);
+  assert.equal(logs.some(l => l.includes('chế độ chờ') || l.includes('giới hạn tốc độ')), false);
+  assert.ok(emitted.some(e => e.type === 'instance:drip' && e.payload.questFailures?.some(f => f.questId === 'q403-cd' && f.reason === 'quest-403')));
+
+  await manager.dripTick(inst);
+  assert.deepEqual(ranQuests, ['q403', 'q403-cd', 'qNext']);
+  assert.deepEqual(inst.drip.queue, []);
+  assert.ok(emitted.some(e => e.type === 'quests:finished' && e.payload.questId === 'qNext'));
+});
+
+test('runNativeQuest omits null application_id on console quests', async () => {
+  class FakeManager {}
+  installNativeQuestController(FakeManager, {
+    snippets: {
+      nativeRunStateSnippet: (token, active) => `STATE:${token}:${active}`,
+      verifiedQuestSnippet: (id, type, operation, payload) => JSON.stringify({ id, type, operation, payload }),
+    },
+    sleep: async () => {},
+  });
+  const manager = new FakeManager();
+  const account = { id: 'a', discordId: '123456789012345678' };
+  const sentPayloads = [];
+  let readCalls = 0;
+  manager.store = { getAccount: () => account, getSettings: () => ({}) };
+  manager.log = () => {};
+  manager.emit = () => {};
+  const inst = {
+    id: 'a',
+    lifecycle: 1,
+    sessionUserId: '123456789012345678',
+    drip: { queue: ['q-ps'], paused: false },
+    cdp: {
+      connected: true,
+      evaluate: async code => {
+        if (code.startsWith('STATE:')) return true;
+        const parsed = JSON.parse(code);
+        if (parsed.operation === 'read') {
+          readCalls++;
+          const done = sentPayloads.length > 0;
+          return { ok: true, progress: done ? 60 : 0, completed: done };
+        }
+        sentPayloads.push(parsed);
+        return { ok: true };
+      },
+    },
+  };
+
+  const res = await manager.runConsoleQuest(inst, { id: 'q-ps', name: 'PS Quest', taskTypes: ['PLAY_ON_PLAYSTATION'], taskTarget: 60 }, 60, 3);
+  assert.equal(res.completed, true);
+  assert.equal(sentPayloads.length, 1);
+  assert.equal(sentPayloads[0].operation, 'heartbeat');
+  assert.equal(Object.prototype.hasOwnProperty.call(sentPayloads[0].payload, 'application_id'), false);
+  assert.equal(sentPayloads[0].payload.platform, 3);
+});
+
+test('resumeQueue resets quest403Streak and dripTick preserves queue when trafficHold is set', async () => {
   const { manager, inst } = createWatchHarness();
-  inst.enroll403Streak = new Set(['q1', 'q2']);
+  inst.quest403Streak = new Set(['q1', 'q2']);
+  inst.enroll403Streak = inst.quest403Streak;
   inst.trafficHold = { blocked: 403, until: 0 };
   inst.requestNote = 'blocked';
   inst.requestRevision = 1;
@@ -358,6 +536,7 @@ test('resumeQueue resets enroll403Streak and dripTick preserves queue when traff
 
   const res = await manager.resumeQueue(inst.id);
   assert.equal(res.ok, true);
+  assert.equal(inst.quest403Streak.size, 0);
   assert.equal(inst.enroll403Streak.size, 0);
   assert.equal(inst.drip.paused, false);
 
@@ -392,44 +571,58 @@ test('resumeQueue resets enroll403Streak and dripTick preserves queue when traff
   assert.deepEqual(inst2.drip.queue, ['q2']);
 });
 
-test('discordTraffic consecutiveEnroll403 tracks consecutive enroll 403s, resets on 200/resume, and snapshots cleanly', () => {
+test('discordTraffic tolerates single distinct-quest 403 across enroll/heartbeat/video-progress, resets on 200/resume, and snapshots cleanly', () => {
   const win = {};
   const traffic = installDiscordTraffic(win, null);
 
-  // First enroll 403 must NOT block account
+  // First quest 403 on enroll must NOT block account; repeating same quest on heartbeat must still count as 1 quest
   traffic.observe(403, '/quests/111/enroll', { status: 403 });
-  assert.equal(traffic.consecutiveEnroll403, 1);
+  assert.deepEqual(traffic.consecutive403Quests, ['111']);
+  assert.equal(traffic.consecutiveQuest403, 1);
   assert.equal(traffic.blocked, null);
 
-  // 200 on /quests resets consecutiveEnroll403
-  traffic.observe(200, '/quests/222/enroll', { status: 200, ok: true });
+  traffic.observe(403, '/quests/111/heartbeat', { status: 403 });
+  assert.deepEqual(traffic.consecutive403Quests, ['111']);
+  assert.equal(traffic.consecutiveQuest403, 1);
+  assert.equal(traffic.blocked, null);
+
+  // 200 on video-progress resets consecutive quest 403 state
+  traffic.observe(200, '/quests/222/video-progress', { status: 200, ok: true });
+  assert.deepEqual(traffic.consecutive403Quests, []);
+  assert.equal(traffic.consecutiveQuest403, 0);
   assert.equal(traffic.consecutiveEnroll403, 0);
   assert.equal(traffic.blocked, null);
 
-  // Snapshot/restore preserves consecutiveEnroll403
-  traffic.observe(403, '/quests/333/enroll', { status: 403 });
-  assert.equal(traffic.consecutiveEnroll403, 1);
+  // Snapshot/restore preserves consecutive403Quests across heartbeat/video-progress
+  traffic.observe(403, '/quests/333/heartbeat', { status: 403 });
+  assert.deepEqual(traffic.consecutive403Quests, ['333']);
+  assert.equal(traffic.consecutiveQuest403, 1);
   const snap = traffic.snapshot();
-  assert.equal(snap.consecutiveEnroll403, 1);
+  assert.deepEqual(snap.consecutive403Quests, ['333']);
+  assert.equal(snap.consecutiveQuest403, 1);
 
   const win2 = {};
   const traffic2 = installDiscordTraffic(win2, null);
   traffic2.restore(snap);
-  assert.equal(traffic2.consecutiveEnroll403, 1);
+  assert.deepEqual(traffic2.consecutive403Quests, ['333']);
+  assert.equal(traffic2.consecutiveQuest403, 1);
   assert.equal(traffic2.blocked, null);
 
-  // Second consecutive enroll 403 triggers blocked = 403
-  traffic2.observe(403, '/quests/444/enroll', { status: 403 });
-  assert.equal(traffic2.consecutiveEnroll403, 2);
+  // Second consecutive distinct quest 403 on video-progress triggers blocked = 403
+  traffic2.observe(403, '/quests/444/video-progress', { status: 403 });
+  assert.deepEqual(traffic2.consecutive403Quests, ['333', '444']);
+  assert.equal(traffic2.consecutiveQuest403, 2);
   assert.equal(traffic2.blocked, 403);
 
-  // resume() clears blocked and resets consecutiveEnroll403
+  // resume() clears blocked and resets consecutive 403 state
   assert.equal(traffic2.resume(), true);
   assert.equal(traffic2.blocked, null);
+  assert.deepEqual(traffic2.consecutive403Quests, []);
+  assert.equal(traffic2.consecutiveQuest403, 0);
   assert.equal(traffic2.consecutiveEnroll403, 0);
 
-  // Non-enroll 403 on quests/@me, video-progress, heartbeat, claim-reward blocks immediately
-  for (const route of ['/quests/@me', '/quests/555/video-progress', '/quests/555/heartbeat', '/quests/555/claim-reward']) {
+  // Non-tolerant 403 on quests/@me and claim-reward blocks immediately
+  for (const route of ['/quests/@me', '/quests/555/claim-reward']) {
     const t = installDiscordTraffic({}, null);
     t.observe(403, route, { status: 403 });
     assert.equal(t.blocked, 403, route + ' should block immediately on 403');

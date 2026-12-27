@@ -203,3 +203,104 @@ test('autoClaim claims pending completed quests once per quest with platform map
   await manager.dripTick(inst);
   assert.equal(calls.length,1);
 });
+
+test('desktop game heartbeat uses game:<appId> stream_key and omits null application_id while keeping stream/activity unchanged',async()=>{
+  for(const type of ['PLAY_ON_DESKTOP','PLAY_ON_DESKTOP_V2']){
+    const f=environment();
+    f.quest.userStatus.progress={[type]:{value:0}};
+    const res=await nativeQuestRequest({id:'q-game',type,operation:'heartbeat',expectedUserId:f.id,payload:{application_id:'app-777',terminal:false}},f.env);
+    assert.equal(res.ok,true);
+    const body=f.posts[0][0].body;
+    assert.equal(body.stream_key,'game:app-777');
+    assert.equal(body.application_id,'app-777');
+
+    const fNull=environment();
+    fNull.quest.userStatus.progress={[type]:{value:0}};
+    const resNull=await nativeQuestRequest({id:'q-game-null',type,operation:'heartbeat',expectedUserId:fNull.id,payload:{application_id:null,terminal:false}},fNull.env);
+    assert.equal(resNull.ok,true);
+    const bodyNull=fNull.posts[0][0].body;
+    assert.equal(bodyNull.stream_key,'game:q-game-null');
+    assert.equal(Object.prototype.hasOwnProperty.call(bodyNull,'application_id'),false);
+  }
+
+  const fStream=environment();
+  fStream.quest.userStatus.progress={STREAM_ON_DESKTOP:{value:0}};
+  fStream.env.webpack.findStore=()=>({getVoiceStateForUser:()=>({guildId:'g1',channelId:'c1'})});
+  const resStream=await nativeQuestRequest({id:'q-stream',type:'STREAM_ON_DESKTOP',operation:'heartbeat',expectedUserId:fStream.id,payload:{application_id:'app-1',terminal:false}},fStream.env);
+  assert.equal(resStream.ok,true);
+  assert.equal(fStream.posts[0][0].body.stream_key,`guild:g1:c1:${fStream.id}`);
+});
+
+test('console heartbeat omits null application_id so only platform and terminal are sent',async()=>{
+  for(const [type,platform] of [['PLAY_ON_PLAYSTATION',3],['PLAY_ON_XBOX',2],['PLAY_ON_CONSOLE',2]]){
+    const f=environment();
+    f.quest.userStatus.progress={[type]:{value:0}};
+    const res=await nativeQuestRequest({id:'q-console',type,operation:'heartbeat',expectedUserId:f.id,payload:{application_id:null,platform,terminal:true}},f.env);
+    assert.equal(res.ok,true);
+    const body=f.posts[0][0].body;
+    assert.equal(Object.prototype.hasOwnProperty.call(body,'application_id'),false);
+    assert.deepEqual(body,{platform,terminal:true});
+  }
+});
+
+test('HTTP 403 returns quest-forbidden while HTTP 401 stays cooldown, and runVerifiedQuest propagates quest-forbidden',async()=>{
+  const f403=environment();
+  f403.env.cache.b.exports.http.post=async()=>({status:403,body:{code:50001,message:'Missing Access'}});
+  const r403=await nativeQuestRequest({id:'quest',type:'PLAY_ON_DESKTOP_V2',operation:'heartbeat',expectedUserId:f403.id,payload:{application_id:'app-1',terminal:false}},f403.env);
+  assert.deepEqual(r403,{ok:false,reason:'quest-forbidden',status:403});
+
+  const fErr=environment();
+  fErr.env.cache.b.exports.http.post=async()=>{throw Object.assign(new Error('Forbidden'),{status:403});};
+  const rErr=await nativeQuestRequest({id:'quest',type:'WATCH_VIDEO',operation:'video',expectedUserId:fErr.id,payload:{timestamp:5}},fErr.env);
+  assert.deepEqual(rErr,{ok:false,reason:'quest-forbidden',status:403});
+
+  const f401=environment();
+  f401.env.cache.b.exports.http.post=async()=>({status:401,body:{message:'Unauthorized'}});
+  const r401=await nativeQuestRequest({id:'quest',type:'WATCH_VIDEO',operation:'video',expectedUserId:f401.id,payload:{timestamp:5}},f401.env);
+  assert.deepEqual(r401,{ok:false,reason:'cooldown',status:401});
+
+  const c=clock();
+  const runResult=await runVerifiedQuest({target:10,...c,read:async()=>({ok:true,progress:0}),step:async()=>r403});
+  assert.equal(runResult.ok,false);
+  assert.equal(runResult.reason,'quest-forbidden');
+});
+
+test('discordTraffic tracks distinct consecutive 403 quests across enroll, heartbeat, and video-progress',()=>{
+  const {installDiscordTraffic}=require('../src/main/discordTraffic');
+  const traffic=installDiscordTraffic({},null);
+
+  // Same quest retrying heartbeat multiple times only counts once and does not block.
+  traffic.observe(403,'/quests/q1/heartbeat',{status:403});
+  traffic.observe(403,'/quests/q1/heartbeat',{status:403});
+  traffic.observe(403,'/quests/q1/enroll',{status:403});
+  assert.deepEqual(traffic.consecutive403Quests,['q1']);
+  assert.equal(traffic.consecutiveQuest403,1);
+  assert.equal(traffic.consecutiveEnroll403,1);
+  assert.equal(traffic.blocked,null);
+
+  // Second distinct quest hitting video-progress 403 blocks the traffic guard.
+  traffic.observe(403,'/quests/q2/video-progress',{status:403});
+  assert.deepEqual(traffic.consecutive403Quests,['q1','q2']);
+  assert.equal(traffic.consecutiveQuest403,2);
+  assert.equal(traffic.blocked,403);
+
+  // resume() clears blocked and resets distinct quest list.
+  assert.equal(traffic.resume(),true);
+  assert.equal(traffic.blocked,null);
+  assert.deepEqual(traffic.consecutive403Quests,[]);
+  assert.equal(traffic.consecutiveQuest403,0);
+  assert.equal(traffic.consecutiveEnroll403,0);
+
+  // 200 on /quests resets streak as well.
+  traffic.observe(403,'/quests/q3/video-progress',{status:403});
+  assert.equal(traffic.consecutiveQuest403,1);
+  traffic.observe(200,'/quests/q4/heartbeat',{status:200,ok:true});
+  assert.equal(traffic.consecutiveQuest403,0);
+
+  // Immediate blocks remain for 401 and GET /quests or claim-reward 403.
+  for(const [status,route] of [[401,'/quests/q1/heartbeat'],[403,'/quests/@me'],[403,'/quests/q1/claim-reward']]){
+    const t=installDiscordTraffic({},null);
+    t.observe(status,route,{status});
+    assert.equal(t.blocked,status,route+' should block immediately on '+status);
+  }
+});

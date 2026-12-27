@@ -15,6 +15,11 @@ const MAX_DAILY_ENROLLMENTS = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentIntervalMs = 120000 }) {
+  const hasQuest403 = (inst, questId) => !!(inst.quest403Streak?.has?.(questId) || inst.enroll403Streak?.has?.(questId));
+  const clearQuest403 = inst => {
+    inst.quest403Streak?.clear?.();
+    if (inst.enroll403Streak && inst.enroll403Streak !== inst.quest403Streak) inst.enroll403Streak.clear?.();
+  };
   const cancelRenderer = inst => { const run=inst.nativeRun;if(run?.token&&inst.cdp?.connected)inst.cdp.evaluate(S.nativeRunStateSnippet(run.token,false),{timeoutMs:3000}).catch(()=>{}); };
   for(const name of ['pauseQueue','stopCurrentQuest','stop']){
     const original=Manager.prototype[name];if(typeof original!=='function')continue;
@@ -65,11 +70,16 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
       this.log(inst, 'Đã bắt đầu nhiệm vụ; tiến độ sẽ được xác minh qua Discord: ' + quest.name);
       const initial = await invoke('read');
       const baseline = Number(initial?.progress) || 0;
+      const isConsoleType = type === 'PLAY_ON_PLAYSTATION' || type === 'PLAY_ON_XBOX' || type === 'PLAY_ON_CONSOLE';
       result = await runVerifiedQuest({ target, current, stopReason, wait: sleep,
         read: () => invoke('read'), onProgress: publish, stepIntervalMs: type.includes('VIDEO') ? 20000 : 35000,
         step: tick => invoke(type.includes('VIDEO') ? 'video' : type === 'PLAY_ACTIVITY' ? 'activity' : 'heartbeat',
           type.includes('VIDEO') ? { timestamp: Math.min(target, baseline + tick.elapsedSeconds) }
-            : { application_id: appId, terminal: tick.terminal, ...(options.platform ? { platform: options.platform } : {}) }),
+            : {
+              ...(!isConsoleType || appId ? { application_id: appId } : {}),
+              terminal: tick.terminal,
+              ...(options.platform ? { platform: options.platform } : {}),
+            }),
       });
       if (current() && !stopReason() && result.completed && !result.claimed) {
         const settings = require('../shared/questSettings').resolveAccount(this.store.getSettings(), account);
@@ -213,7 +223,7 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
           const reason = String(enrolled?.reason || '');
           const isPerQuest403 = !inst.trafficHold && !inst.requestNote && (
             enrolled?.status === 403 ||
-            inst.enroll403Streak?.has?.(quest.id) ||
+            hasQuest403(inst, quest.id) ||
             /403|ineligible|not-eligible/i.test(reason) ||
             (reason === 'enroll-unknown_error' && !(Date.now() < (inst.rateLimitedUntil || 0)) && (!enrolled?.status || enrolled.status < 500))
           );
@@ -235,7 +245,7 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
           }
           return;
         }
-        inst.enroll403Streak?.clear?.();
+        clearQuest403(inst);
         inst.dailyEnrollTimestamps.push(now);
         const settledUntil = reservation?.ok ? this.questRetryBudget?.settleEnrollment?.(inst.id, reservation, enrollmentIntervalMs, true) : null;
         if (Number.isFinite(settledUntil) && settledUntil > 0) drip.nextEnrollAt = settledUntil;
@@ -263,7 +273,13 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
       else if (quest.consoleOnly) result = await this.runConsoleQuest(inst, quest, quest.taskTarget, types.includes('PLAY_ON_PLAYSTATION') ? 3 : 2);
       else result = { ok: false, reason: 'unsupported' };
       if (!current()) return;
-      if (result?.reason === 'cooldown' && Number.isFinite(result.retryAt)) {
+      const quest403CooldownOnly = result?.reason === 'cooldown' && !Number.isFinite(result.retryAt) && !(Date.now() < (inst.rateLimitedUntil || 0)) && hasQuest403(inst, quest.id);
+      const isQuest403 = !inst.trafficHold && !inst.requestNote && (
+        result?.reason === 'quest-forbidden' ||
+        quest403CooldownOnly ||
+        (hasQuest403(inst, quest.id) && !result?.completed && !['paused', 'changed', 'cooldown', 'identity-changed'].includes(result?.reason))
+      );
+      if (!isQuest403 && result?.reason === 'cooldown' && Number.isFinite(result.retryAt)) {
         inst.rateLimitedUntil = Math.max(inst.rateLimitedUntil || 0, result.retryAt);
         drip.paused = true;
         this.emit('instance:rate-limit', { id: inst.id, until: inst.rateLimitedUntil });
@@ -280,7 +296,20 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         this.forgetQueueQuests(inst, [quest.id]);
         drip.queue = drip.queue.filter(id => id !== quest.id);
         this.emit('quests:finished', { id: inst.id, questId: quest.id, name: quest.name, manualClaim: !!result.manualClaim });
-      } else if (!['paused', 'cancelled', 'changed', 'cooldown', 'skipped'].includes(result?.reason)) {
+      } else if (isQuest403) {
+        drip.retryState?.delete?.(quest.id);
+        if (!this.questExcluded?.(inst, quest.id)) {
+          inst.questRunSummary ||= { completed: 0, manual: 0, skipped: 0 };
+          inst.questRunSummary.skipped++;
+          if (typeof this.skipQueuedQuest === 'function') {
+            this.skipQueuedQuest(inst, quest, 'do Discord từ chối tiến độ (HTTP 403)', 'quest-403');
+          } else {
+            drip.queue = drip.queue.filter(id => id !== quest.id);
+            drip.pending = [...drip.queue];
+            this.forgetQueueQuests?.(inst, [quest.id]);
+          }
+        }
+      } else if (!inst.trafficHold && !inst.requestNote && !['paused', 'cancelled', 'changed', 'cooldown', 'skipped', 'quest-forbidden'].includes(result?.reason)) {
         const previous = drip.retryState.get(quest.id);
         const attempts = (previous && Number(result?.progress)>previous.progress ? 0 : previous?.attempts || 0) + 1;
         if (['voice-required', 'verification-required', 'unsupported', 'unsupported-game-quest', 'identity-changed'].includes(result?.reason) || attempts >= 2) {

@@ -16,7 +16,18 @@ function installDiscordTraffic(window, http) {
     http = target;
     if (depth === 3 && typeof http[lazyGet] === "function") throw Object.assign(new Error("Discord request lazy target too deep"), { orbGuardReason: "native-http-too-deep" });
   }
-  const state = { version: 2, until: 0, blocked: null, failure: null, revision: 0, consecutiveEnroll403: 0, lastEnroll: null };
+  const state = {
+    version: 2,
+    until: 0,
+    blocked: null,
+    failure: null,
+    revision: 0,
+    consecutive403Quests: [],
+    consecutiveQuest403: 0,
+    consecutiveEnroll403: 0,
+    lastQuest403Id: null,
+    lastEnroll: null,
+  };
   const reads = new Map();
   const cooling = new Map();
   const now = () => Date.now();
@@ -28,9 +39,19 @@ function installDiscordTraffic(window, http) {
     const path = url.pathname.replace(/^\/api(?:\/v\d+)?/, "").replace(/\/$/, "");
     const key = path + url.search;
     if (/^\/quests(?:\/[^/]+)?$/.test(path)) return { path, key, read: true };
-    const enrollMatch = /^\/quests\/([^/]+)\/enroll$/.exec(path);
-    if (enrollMatch) return { path, key, read: false, enrollQuestId: enrollMatch[1] };
-    if (/^\/quests\/[^/]+\/(?:video-progress|heartbeat|claim-reward)$/.test(path)) return { path, key, read: false };
+    const actionMatch = /^\/quests\/([^/]+)\/(enroll|video-progress|heartbeat|claim-reward)$/.exec(path);
+    if (actionMatch) {
+      const [, questId, action] = actionMatch;
+      return {
+        path,
+        key,
+        read: false,
+        questId,
+        action,
+        ...(action === "enroll" ? { enrollQuestId: questId } : {}),
+        ...(action === "enroll" || action === "video-progress" || action === "heartbeat" ? { quest403Id: questId } : {}),
+      };
+    }
     return null;
   };
   const retryMs = response => {
@@ -52,7 +73,10 @@ function installDiscordTraffic(window, http) {
       state.lastEnroll = { questId: matched.enrollQuestId, status, at: now() };
     }
     if ((status === 200 || status === 201 || status === 204) && response?.ok !== false) {
+      state.consecutive403Quests = [];
+      state.consecutiveQuest403 = 0;
       state.consecutiveEnroll403 = 0;
+      state.lastQuest403Id = null;
       return;
     }
     if (status === 401) {
@@ -60,9 +84,14 @@ function installDiscordTraffic(window, http) {
       state.failure = "Discord đã từ chối phiên đăng nhập này (HTTP 401).";
       state.revision++;
     } else if (status === 403) {
-      if (matched.enrollQuestId) {
-        state.consecutiveEnroll403 = (state.consecutiveEnroll403 || 0) + 1;
-        if (state.consecutiveEnroll403 < 2) return;
+      if (matched.quest403Id) {
+        if (!state.consecutive403Quests.includes(matched.quest403Id)) {
+          state.consecutive403Quests.push(matched.quest403Id);
+        }
+        state.lastQuest403Id = matched.quest403Id;
+        state.consecutiveQuest403 = state.consecutive403Quests.length;
+        state.consecutiveEnroll403 = state.consecutive403Quests.length;
+        if (state.consecutive403Quests.length < 2) return;
       }
       state.blocked = 403;
       state.failure = "Discord đã từ chối yêu cầu nhiệm vụ (HTTP 403).";
@@ -85,26 +114,51 @@ function installDiscordTraffic(window, http) {
     failure: state.failure,
     revision: state.revision,
     guarded: !!state.guarded,
+    consecutive403Quests: state.consecutive403Quests.slice(),
+    consecutiveQuest403: state.consecutiveQuest403,
     consecutiveEnroll403: state.consecutiveEnroll403,
+    lastQuest403Id: state.lastQuest403Id,
   });
   state.restore = snapshot => {
-    const nextEnroll403 = Number.isFinite(Number(snapshot?.consecutiveEnroll403))
-      ? Math.max(0, Math.floor(Number(snapshot.consecutiveEnroll403)))
-      : 0;
+    const merged = new Set(state.consecutive403Quests);
+    if (Array.isArray(snapshot?.consecutive403Quests)) {
+      for (const id of snapshot.consecutive403Quests) {
+        if (typeof id === "string" && id) merged.add(id);
+      }
+    } else {
+      const nextCount = Number.isFinite(Number(snapshot?.consecutiveQuest403 ?? snapshot?.consecutiveEnroll403))
+        ? Math.max(0, Math.floor(Number(snapshot?.consecutiveQuest403 ?? snapshot?.consecutiveEnroll403)))
+        : 0;
+      let i = 0;
+      while (merged.size < nextCount) merged.add("__restored_" + i++);
+    }
+    const nextQuests = Array.from(merged);
     const changed = Number(snapshot?.until) > state.until
       || (snapshot?.blocked && snapshot.blocked !== state.blocked)
       || (snapshot?.failure && snapshot.failure !== state.failure)
-      || nextEnroll403 > state.consecutiveEnroll403;
+      || nextQuests.length > state.consecutive403Quests.length;
     state.until = Math.max(state.until, Number(snapshot?.until) || 0);
     if (snapshot?.blocked === 401 || snapshot?.blocked === 403) state.blocked = snapshot.blocked;
     if (snapshot?.failure) state.failure = snapshot.failure;
-    if (nextEnroll403 > state.consecutiveEnroll403) state.consecutiveEnroll403 = nextEnroll403;
+    if (nextQuests.length > state.consecutive403Quests.length) {
+      state.consecutive403Quests = nextQuests;
+      state.consecutiveQuest403 = nextQuests.length;
+      state.consecutiveEnroll403 = nextQuests.length;
+      if (snapshot?.lastQuest403Id) state.lastQuest403Id = snapshot.lastQuest403Id;
+    }
     if (changed) state.revision++;
   };
 
   state.resume = expectedRevision => {
     if (now() < state.until || (expectedRevision !== undefined && expectedRevision !== state.revision)) return false;
-    state.blocked = null; state.failure = null; state.consecutiveEnroll403 = 0; state.revision++; return true;
+    state.blocked = null;
+    state.failure = null;
+    state.consecutive403Quests = [];
+    state.consecutiveQuest403 = 0;
+    state.consecutiveEnroll403 = 0;
+    state.lastQuest403Id = null;
+    state.revision++;
+    return true;
   };
   if (http && typeof http.get === "function" && typeof http.post === "function") {
     const originals = { get: http.get, post: http.post };

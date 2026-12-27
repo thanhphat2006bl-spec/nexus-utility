@@ -16,12 +16,12 @@
 
 <!-- Badges -->
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.4-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
+  <img src="https://img.shields.io/badge/version-1.0.5-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/installer-Windows%20NSIS-f97316?style=for-the-badge&logo=electron&logoColor=white" alt="Windows NSIS" />
   <img src="https://img.shields.io/badge/updates-GitHub%20Auto--Update-6366f1?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Auto-Update" />
-  <img src="https://img.shields.io/badge/tests-86%2F86%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-93%2F93%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
   <img src="https://img.shields.io/badge/telemetry-ZERO-14b8a6?style=for-the-badge" alt="Zero Telemetry" />
 </p>
 
@@ -147,7 +147,7 @@ npm install
 # Syntax and runtime dependency check (124 JS files) / Kiểm tra cú pháp & phụ thuộc
 npm run check
 
-# Run offline unit tests (86/86 passing) / Chạy unit test ngoại tuyến
+# Run offline unit tests (93/93 passing) / Chạy unit test ngoại tuyến
 npm test
 
 # Start application in development mode / Chạy ứng dụng ở chế độ phát triển
@@ -188,7 +188,7 @@ nexus-utility/
 │   ├── main/                    # Electron main process (quests, questRegionFilter, questRetryBudget, updater, discordTraffic, ipc, store...)
 │   ├── shared/                  # Language dictionaries (11 languages) & quest settings
 │   └── renderer/                # UI (index.html, app.js, redesign.css, profile-maker, assets/)
-└── tests/                       # 86 offline unit tests across 12 test suites (incl. cooldown-pacing.test.cjs)
+└── tests/                       # 93 offline unit tests across 12 test suites (incl. cooldown-pacing.test.cjs)
 ```
 
 ---

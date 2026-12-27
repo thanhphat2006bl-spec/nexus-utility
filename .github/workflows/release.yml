@@ -49,6 +49,9 @@ jobs:
           } elseif ($ver -eq '1.0.4') {
             $title = "Nexus Utility v1.0.4"
             $notes = "Nexus Utility v1.0.4 — Reduces enrollment cooldown gap to 2 minutes, runs queued quests immediately after enrolling, and adds a live UI cooldown countdown."
+          } elseif ($ver -eq '1.0.5') {
+            $title = "Nexus Utility v1.0.5"
+            $notes = "Nexus Utility v1.0.5 — Fixes desktop game heartbeat stream_key ('game:<appId>'), omits null application_id for console heartbeats, and skips single-quest heartbeat/video-progress HTTP 403 without freezing the remaining queue."
           } else {
             $title = "Nexus Utility v$ver"
             $notes = "Nexus Utility v$ver Windows NSIS release."
