@@ -2900,6 +2900,8 @@ dialog .muted {
 .setting-inline-row select {
   min-width: 170px;
   height: 34px;
+  padding: 0 10px;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
 }
 

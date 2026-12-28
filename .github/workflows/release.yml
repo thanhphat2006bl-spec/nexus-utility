@@ -52,6 +52,9 @@ jobs:
           } elseif ($ver -eq '1.0.5') {
             $title = "Nexus Utility v1.0.5"
             $notes = "Nexus Utility v1.0.5 — Fixes desktop game heartbeat stream_key ('game:<appId>'), omits null application_id for console heartbeats, and skips single-quest heartbeat/video-progress HTTP 403 without freezing the remaining queue."
+          } elseif ($ver -eq '1.0.6') {
+            $title = "Nexus Utility v1.0.6"
+            $notes = "Nexus Utility v1.0.6 — Enables unlimited daily quest enrollment by default (0), adds a configurable 24h enrollment limit in Settings (0, 4, 10, 20, 50), and updates the live safety status pill."
           } else {
             $title = "Nexus Utility v$ver"
             $notes = "Nexus Utility v$ver Windows NSIS release."

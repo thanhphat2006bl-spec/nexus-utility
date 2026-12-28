@@ -23,10 +23,22 @@ const DEFAULTS = {
     autoQueueNew: false,
     autoClaim: false,
     hardwareAcceleration: true,
+    dailyEnrollLimit: 0,
 
     queueOrder: ["reward", "speed", "date"],
   },
 };
+
+const DAILY_ENROLL_LIMIT_MAX = 1000;
+
+function isValidDailyEnrollLimit(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= DAILY_ENROLL_LIMIT_MAX;
+}
+
+function normalizeDailyEnrollLimit(value, fallback = 0) {
+  if (!isValidDailyEnrollLimit(value)) return fallback;
+  return value === 0 ? 0 : value;
+}
 
 const credentialStorageError = message => Object.assign(new Error(message), { code: 'CREDENTIAL_STORAGE_UNAVAILABLE' });
 
@@ -95,6 +107,7 @@ class Store {
           (raw.settings != null && (typeof raw.settings !== 'object' || Array.isArray(raw.settings)))) throw new Error();
       const defaults = JSON.parse(JSON.stringify(DEFAULTS));
       this.data = { ...defaults, ...raw, settings: { ...defaults.settings, ...raw.settings } };
+      this.data.settings.dailyEnrollLimit = normalizeDailyEnrollLimit(this.data.settings.dailyEnrollLimit, 0);
     } catch {
       throw new Error('Không thể mở danh sách tài khoản đã lưu. Hãy khôi phục accounts.json từ bản sao lưu và mở lại Nexus Utility. Tệp của bạn vẫn được giữ nguyên.');
     }
@@ -345,7 +358,16 @@ class Store {
 
   setSettings(patch) {
     const before=this.data.settings;
-    this.data.settings={...before,...patch};
+    const nextPatch = { ...patch };
+    if (Object.hasOwn(nextPatch, 'dailyEnrollLimit')) {
+      if (nextPatch.dailyEnrollLimit === undefined) delete nextPatch.dailyEnrollLimit;
+      else if (!isValidDailyEnrollLimit(nextPatch.dailyEnrollLimit)) {
+        throw new Error('Giới hạn nhận nhiệm vụ hàng ngày không hợp lệ.');
+      } else {
+        nextPatch.dailyEnrollLimit = nextPatch.dailyEnrollLimit === 0 ? 0 : nextPatch.dailyEnrollLimit;
+      }
+    }
+    this.data.settings={...before,...nextPatch};
     if(!this.save()){this.data.settings=before;throw new Error('Không thể lưu cài đặt mặc định (Could not save). Vui lòng thử lại.');}
   }
 }

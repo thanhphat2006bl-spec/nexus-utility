@@ -19,6 +19,7 @@ const {
 } = require("./platform");
 const S = require("./quests");
 const { resolveAccount: resolveQuestSettings } = require('../shared/questSettings');
+const { installNativeQuestController, resolveDailyEnrollLimit } = require("./nativeQuestController");
 const { evaluateQuestRegion, annotateQuestsWithRegion, serializeRegionMap, sharedRegionService } = require("./questRegionFilter");
 const { resolveUser, checkToken, parseTokenId, listDiscordSessions } = require("./discordSessions");
 const { QuestRetryBudget } = require("./questRetryBudget");
@@ -586,16 +587,50 @@ class InstanceManager {
     return inst;
   }
 
+  getDailyEnrollCount(inst) {
+    if (!inst || !Array.isArray(inst.dailyEnrollTimestamps)) return 0;
+    const now = Date.now();
+    return inst.dailyEnrollTimestamps.filter(ts => now - ts < 86400000).length;
+  }
+
+  getDailyEnrollLimit(id) {
+    const settings = this.store?.getSettings?.() || {};
+    const account = id ? this.store?.getAccount?.(id) : null;
+    return resolveDailyEnrollLimit(settings, account);
+  }
+
+  notifyDailyEnrollLimitChanged() {
+    for (const inst of this.instances.values()) {
+      const drip = inst.drip || {};
+      this.emit('instance:drip', {
+        id: inst.id,
+        queued: drip.queue?.length || 0,
+        pending: drip.pending || [],
+        paused: !!drip.paused,
+        dailyEnrollCount: this.getDailyEnrollCount(inst),
+        dailyEnrollLimit: this.getDailyEnrollLimit(inst.id),
+      });
+    }
+  }
+
   emit(type, payload) {
-    if (type === 'instance:drip' && payload && typeof payload === 'object') {
+    if ((type === 'instance:drip' || type === 'quests:update') && payload && typeof payload === 'object') {
       const inst = payload.id ? this.instances?.get?.(payload.id) : null;
       const nextEnrollAt = inst
         ? Math.max(payload.nextEnrollAt || 0, this.effectiveNextEnrollAt(inst))
         : (payload.nextEnrollAt !== undefined ? payload.nextEnrollAt : 0);
+      const dailyEnrollLimit = payload.dailyEnrollLimit !== undefined
+        ? payload.dailyEnrollLimit
+        : this.getDailyEnrollLimit(payload.id);
+      const dailyEnrollCount = payload.dailyEnrollCount !== undefined
+        ? payload.dailyEnrollCount
+        : this.getDailyEnrollCount(inst);
       payload = {
         ...payload,
         enrollIntervalMs: payload.enrollIntervalMs ?? DRIP_MIN_INTERVAL,
         nextEnrollAt,
+        dailyEnrollCount,
+        dailyEnrollLimit,
       };
     }
     try {
@@ -4287,8 +4322,8 @@ class InstanceManager {
       lastStateAt: inst.lastPollAt || null,
       queued: (inst.drip && inst.drip.queue.length) || 0,
       paused: !!(inst.drip && inst.drip.paused),
-      dailyEnrollCount: Array.isArray(inst.dailyEnrollTimestamps) ? inst.dailyEnrollTimestamps.filter(ts => Date.now() - ts < 86400000).length : 0,
-      dailyEnrollLimit: 4,
+      dailyEnrollCount: this.getDailyEnrollCount(inst),
+      dailyEnrollLimit: this.getDailyEnrollLimit(id),
       requestNote: inst.requestNote || null,
       requestPauseKind: inst.requestPauseKind || null,
       questHistoryError: inst.questHistoryError || null,
@@ -4347,6 +4382,6 @@ class InstanceManager {
   }
 }
 
-require("./nativeQuestController").installNativeQuestController(InstanceManager, { snippets: S, sleep, enrollmentIntervalMs: DRIP_MIN_INTERVAL });
+installNativeQuestController(InstanceManager, { snippets: S, sleep, enrollmentIntervalMs: DRIP_MIN_INTERVAL });
 
 module.exports = { InstanceManager, getFreePort, DRIP_MIN_INTERVAL };

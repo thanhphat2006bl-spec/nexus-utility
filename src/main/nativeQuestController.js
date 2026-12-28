@@ -11,8 +11,17 @@ function claimPlatformForQuest(quest, options = {}) {
   return 0;
 }
 
-const MAX_DAILY_ENROLLMENTS = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+function resolveDailyEnrollLimit(settings, account) {
+  const accountRaw = account?.questSettings?.enabled ? account.questSettings.dailyEnrollLimit : account?.dailyEnrollLimit;
+  for (const raw of [accountRaw, settings?.dailyEnrollLimit]) {
+    if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0) {
+      return raw === 0 ? 0 : raw;
+    }
+  }
+  return 0;
+}
 
 function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentIntervalMs = 120000 }) {
   const hasQuest403 = (inst, questId) => !!(inst.quest403Streak?.has?.(questId) || inst.enroll403Streak?.has?.(questId));
@@ -143,7 +152,9 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
     const current = () => this.store.getAccount(inst.id) === account && inst.cdp === cdp && cdp.connected && inst.lifecycle === lifecycle && !inst.reconnecting;
     drip.busy = true;
     try {
-      const settings = require('../shared/questSettings').resolveAccount(this.store.getSettings(), account);
+      const globalSettings = this.store?.getSettings?.() || {};
+      const settings = require('../shared/questSettings').resolveAccount(globalSettings, account);
+      const dailyLimit = resolveDailyEnrollLimit(globalSettings, account);
       const regionCtx = (await this.getRegionContext?.().catch(() => null)) || { currentCountry: null, regionMap: null };
       const serializedRegions = serializeRegionMap(regionCtx.regionMap);
       const list = await cdp.evaluate(S.listCandidatesSnippet(settings.orbOnly, settings.queueOrder, {
@@ -196,7 +207,7 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         if (this.enrollCooldown(inst) > 0) return;
         const now = Date.now();
         inst.dailyEnrollTimestamps = (inst.dailyEnrollTimestamps || []).filter(ts => now - ts < DAY_MS);
-        if (inst.dailyEnrollTimestamps.length >= MAX_DAILY_ENROLLMENTS) {
+        if (dailyLimit > 0 && inst.dailyEnrollTimestamps.length >= dailyLimit) {
           drip.paused = true;
           this.emit('instance:drip', {
             id: inst.id,
@@ -205,8 +216,10 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
             paused: true,
             nextEnrollAt: drip.nextEnrollAt || 0,
             enrollIntervalMs: enrollmentIntervalMs,
+            dailyEnrollCount: inst.dailyEnrollTimestamps.length,
+            dailyEnrollLimit: dailyLimit,
           });
-          this.log(inst, '⚠ Đã đạt giới hạn nhận nhiệm vụ an toàn hàng ngày (' + MAX_DAILY_ENROLLMENTS + '/24 giờ). Hàng đợi đã tạm dừng để tránh spam nhiệm vụ.');
+          this.log(inst, '⚠ Đã đạt giới hạn nhận nhiệm vụ an toàn hàng ngày (' + dailyLimit + '/24 giờ). Hàng đợi đã tạm dừng để tránh spam nhiệm vụ.');
           return;
         }
         const reservation = this.questRetryBudget?.reserveEnrollment(inst.id, enrollmentIntervalMs);
@@ -259,6 +272,7 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
           nextEnrollAt: drip.nextEnrollAt,
           enrollIntervalMs: enrollmentIntervalMs,
           dailyEnrollCount: inst.dailyEnrollTimestamps.length,
+          dailyEnrollLimit: dailyLimit,
         });
       }
       const budget = this.questRetryBudget?.take(inst.id, quest.id, Math.max(quest.progress || 0,inst.confirmedQuestProgress?.[quest.id]?.elapsedSeconds||0), quest.enrolledAt);
@@ -334,6 +348,8 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
       }
       drip.pending = [...drip.queue];
       drip.currentQuestId = null;
+      const now = Date.now();
+      inst.dailyEnrollTimestamps = (inst.dailyEnrollTimestamps || []).filter(ts => now - ts < DAY_MS);
       this.emit('instance:drip', {
         id: inst.id,
         queued: drip.queue.length,
@@ -341,6 +357,8 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
         paused: drip.paused,
         nextEnrollAt: drip.nextEnrollAt || 0,
         enrollIntervalMs: enrollmentIntervalMs,
+        dailyEnrollCount: inst.dailyEnrollTimestamps.length,
+        dailyEnrollLimit: dailyLimit,
       });
       if (!drip.queue.length && inst.questRunSummary) {
         this.emit('quests:run-summary', { id: inst.id, ...inst.questRunSummary });
@@ -354,4 +372,4 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
     }
   };
 }
-module.exports = { installNativeQuestController };
+module.exports = { installNativeQuestController, resolveDailyEnrollLimit };

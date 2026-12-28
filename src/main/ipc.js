@@ -145,6 +145,9 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
     if (patch.orbOnly !== undefined && typeof patch.orbOnly !== 'boolean') throw new Error('Bộ lọc nhiệm vụ không hợp lệ.');
     if (patch.autoClaim !== undefined && typeof patch.autoClaim !== 'boolean') throw new Error('Cài đặt tự động nhận thưởng không hợp lệ.');
     if (patch.hardwareAcceleration !== undefined && typeof patch.hardwareAcceleration !== 'boolean') throw new Error('Cài đặt tăng tốc phần cứng không hợp lệ.');
+    if (patch.dailyEnrollLimit !== undefined && (typeof patch.dailyEnrollLimit !== 'number' || !Number.isInteger(patch.dailyEnrollLimit) || patch.dailyEnrollLimit < 0 || patch.dailyEnrollLimit > 1000)) {
+      throw new Error('Giới hạn nhận nhiệm vụ hàng ngày không hợp lệ.');
+    }
 
     if (patch.startWithWindows !== undefined) {
       const startup = {
@@ -157,6 +160,7 @@ function registerIpc({ store, manager, appPaths, getClientStatus, updater, notic
     }
     store.setSettings(patch);
     manager.automaticReports?.settingsChanged();
+    if (Object.hasOwn(patch, 'dailyEnrollLimit')) manager.notifyDailyEnrollLimitChanged?.();
     return store.getSettings();
   });
 

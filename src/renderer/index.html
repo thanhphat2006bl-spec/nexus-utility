@@ -261,6 +261,17 @@
               <option value="24h">Mỗi ngày</option>
             </select>
           </label>
+          <label class="setting-inline-row" for="setting-daily-enroll-limit">
+            <span class="switch-text"><b>Giới hạn nhận nhiệm vụ (24 giờ)</b>
+              <em>Loại bỏ giới hạn 4 nhiệm vụ/ngày hoặc chọn mức tối đa mỗi tài khoản trong 24 giờ.</em></span>
+            <select id="setting-daily-enroll-limit">
+              <option value="0">Không giới hạn (Mặc định)</option>
+              <option value="10">10 nhiệm vụ / 24 giờ</option>
+              <option value="20">20 nhiệm vụ / 24 giờ</option>
+              <option value="50">50 nhiệm vụ / 24 giờ</option>
+              <option value="4">4 nhiệm vụ / 24 giờ (An toàn cao)</option>
+            </select>
+          </label>
           <label class="switch row">
             <input type="checkbox" id="set-automatic-errors" />
             <span class="track"></span>

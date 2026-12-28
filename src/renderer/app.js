@@ -395,6 +395,31 @@ function stopEnrollCooldownTicker() {
   enrollCooldownAccountId = null;
 }
 
+function resolveDailyEnrollLimit(snap) {
+  const raw = snap?.dailyEnrollLimit != null
+    ? Number(snap.dailyEnrollLimit)
+    : (state.settings?.dailyEnrollLimit != null ? Number(state.settings.dailyEnrollLimit) : 0);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+}
+
+function safetyPillDisplay(snap, activeCountdown = false, countdownText = "") {
+  const used = Number(snap?.dailyEnrollCount) || 0;
+  const limit = resolveDailyEnrollLimit(snap);
+  const mins = enrollCooldownMinutes(snap);
+  const text = limit === 0
+    ? (activeCountdown ? `Đã nhận: ${used} · chờ ${countdownText}` : `An toàn: Không giới hạn · nghỉ ${mins}p`)
+    : (activeCountdown ? `An toàn: ${used}/${limit} · chờ ${countdownText}` : `An toàn: ${used}/${limit} · nghỉ ${mins}p`);
+  const title = limit === 0
+    ? `Không giới hạn số nhiệm vụ/ngày · giãn cách ${mins} phút`
+    : `Chế độ an toàn: giới hạn nhận nhiệm vụ hàng ngày và khoảng nghỉ bảo vệ ${mins} phút`;
+  return {
+    text,
+    title,
+    warn: limit > 0 && used >= limit - 1 && used < limit,
+    cap: limit > 0 && used >= limit,
+  };
+}
+
 function renderEnrollCooldown(id, refs = ui.get(id), snap = state.snapshots.get(id), now = Date.now()) {
   if (!refs || id !== state.active) return;
   const activeCountdown = isEnrollCooldownActive(snap, now);
@@ -402,21 +427,15 @@ function renderEnrollCooldown(id, refs = ui.get(id), snap = state.snapshots.get(
   const countdownText = activeCountdown ? fmtCountdownMmSs(remainingMs) : "";
 
   if (refs.safetyPill) {
-    const used = Number(snap?.dailyEnrollCount) || 0;
-    const limit = Number(snap?.dailyEnrollLimit) || 4;
-    const mins = enrollCooldownMinutes(snap);
-    const pillText = activeCountdown
-      ? `An toàn: ${used}/${limit} · chờ ${countdownText}`
-      : `An toàn: ${used}/${limit} · nghỉ ${mins}p`;
-    if (refs.safetyPill.textContent !== pillText) {
-      refs.safetyPill.textContent = pillText;
+    const pill = safetyPillDisplay(snap, activeCountdown, countdownText);
+    if (refs.safetyPill.textContent !== pill.text) {
+      refs.safetyPill.textContent = pill.text;
     }
-    const pillTitle = `Chế độ an toàn: giới hạn nhận nhiệm vụ hàng ngày và khoảng nghỉ bảo vệ ${mins} phút`;
-    if (refs.safetyPill.title !== pillTitle) {
-      refs.safetyPill.title = pillTitle;
+    if (refs.safetyPill.title !== pill.title) {
+      refs.safetyPill.title = pill.title;
     }
-    refs.safetyPill.classList.toggle("warn", used >= limit - 1 && used < limit);
-    refs.safetyPill.classList.toggle("cap", used >= limit);
+    refs.safetyPill.classList.toggle("warn", pill.warn);
+    refs.safetyPill.classList.toggle("cap", pill.cap);
   }
 
   if (refs._rowMap && refs._rowMap.size) {
@@ -2956,7 +2975,7 @@ function renderMain() {
   const account = state.accounts.find(a => a.id === id);
   if (!account) return;
   const refs = {};
-  const safetyMins = enrollCooldownMinutes(state.snapshots.get(id));
+  const initialSafety = safetyPillDisplay(state.snapshots.get(id));
 
   const panel = document.createElement("div");
   panel.className = "panel";
@@ -3045,7 +3064,7 @@ function renderMain() {
     '<option value="expiry-asc">Sắp hết hạn</option>' +
     '<option value="newest">Mới thêm gần đây</option>' +
     '</select>' +
-    '<span class="qsafety-pill" title="Chế độ an toàn: giới hạn nhận nhiệm vụ hàng ngày và khoảng nghỉ bảo vệ ' + safetyMins + ' phút">An toàn: 0/4 · nghỉ ' + safetyMins + 'p</span>' +
+    '<span class="qsafety-pill' + (initialSafety.warn ? ' warn' : initialSafety.cap ? ' cap' : '') + '" title="' + esc(initialSafety.title) + '">' + esc(initialSafety.text) + '</span>' +
     '</div>' +
 
     '<section class="workspace-section quest-table-section" aria-label="Nhiệm vụ"><table class="quests"><thead><tr>' +
@@ -4862,7 +4881,7 @@ function updateSettingsDisabled() {
   const custom=!!settingsEditor.accountId,enabled=settingsEditor.account?.questSettings?.enabled===true;
   document.getElementById('quest-settings-fields').disabled=settingsEditor.saving||(custom&&!enabled);
   document.getElementById('set-quest-override').disabled=settingsEditor.saving;
-  for(const id of ['set-startup','set-automatic-errors','setting-hardware-acceleration']) {
+  for(const id of ['set-startup','set-automatic-errors','setting-hardware-acceleration','setting-daily-enroll-limit']) {
     const el = document.getElementById(id);
     if (el) el.disabled = custom || settingsEditor.saving;
   }
@@ -4950,6 +4969,17 @@ function paintSettings() {
   if (notifEl) notifEl.checked = state.settings.notifications !== false;
   const qIntEl = document.getElementById('set-quest-interval');
   if (qIntEl) qIntEl.value = state.settings.questCheckInterval || 'manual';
+  const dailyLimitEl = document.getElementById('setting-daily-enroll-limit');
+  if (dailyLimitEl) {
+    const limitVal = String(resolveDailyEnrollLimit({ dailyEnrollLimit: state.settings.dailyEnrollLimit }));
+    if (![...dailyLimitEl.options].some(opt => opt.value === limitVal)) {
+      const opt = document.createElement('option');
+      opt.value = limitVal;
+      opt.textContent = limitVal === '0' ? 'Không giới hạn (Mặc định)' : `${limitVal} nhiệm vụ / 24 giờ`;
+      dailyLimitEl.appendChild(opt);
+    }
+    dailyLimitEl.value = limitVal;
+  }
   document.getElementById('set-automatic-errors').checked=state.settings.automaticErrorReports!==false;
   const hwAccelEl = document.getElementById('setting-hardware-acceleration');
   if (hwAccelEl) hwAccelEl.checked = state.settings.hardwareAcceleration !== false;
@@ -4976,7 +5006,14 @@ async function saveSettingsPatch(patch,global=false) {
     if(id){
       const account=await bridge.invoke('accounts:setQuestSettings',id,patch);acceptSettingsAccount(account);
       if(epoch===settingsEditor.epoch)settingsEditor.account=account;
-    }else {state.settings=await bridge.invoke('app:setSettings',patch);if(!global)await refreshAccounts();}
+    }else {
+      state.settings=await bridge.invoke('app:setSettings',patch);
+      if(Object.hasOwn(patch,'dailyEnrollLimit')){
+        const syncedLimit=resolveDailyEnrollLimit({dailyEnrollLimit:state.settings?.dailyEnrollLimit});
+        for(const snap of state.snapshots.values()){if(snap)snap.dailyEnrollLimit=syncedLimit;}
+      }
+      if(!global)await refreshAccounts();
+    }
     const refs=ui.get(state.active);if(refs)updateDynamic(state.active);
     if(epoch===settingsEditor.epoch){settingsFeedback('Đã lưu');paintSettings();}
   }catch(error){
@@ -5936,6 +5973,11 @@ function openGlobalQuestsDialog() {
   });
   document.getElementById("set-quest-interval")?.addEventListener("change", event => {
     saveSettingsPatch({ questCheckInterval: event.target.value }, true);
+  });
+  document.getElementById("setting-daily-enroll-limit")?.addEventListener("change", event => {
+    const raw = Number(event.target.value);
+    const dailyEnrollLimit = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+    saveSettingsPatch({ dailyEnrollLimit }, true);
   });
   document.getElementById("group-dialog-form")?.addEventListener("submit", async ev => {
     ev.preventDefault();

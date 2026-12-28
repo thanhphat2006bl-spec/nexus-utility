@@ -10,18 +10,18 @@
 </p>
 
 <!-- Animated Typing Summary -->
-<img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=18&duration=2600&pause=1100&color=818CF8&center=true&vCenter=true&width=720&lines=Multi-Account+Isolated+Discord+Quest+Manager;Live+Banner+Quest+Cards+%26+Animated+Gradient+UI;Anti-Spam+Rate-Limit+Guards+%284%2F24h+%E2%80%A2+2m+Gap%29;GitHub+Auto-Update+%28electron-updater%29+%26+Windows+NSIS;Zero+Telemetry+%E2%80%A2+Local+DPAPI+Encryption+%E2%80%A2+By+ThanhPhat" alt="Feature Typing Animation" />
+<img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=18&duration=2600&pause=1100&color=818CF8&center=true&vCenter=true&width=720&lines=Multi-Account+Isolated+Discord+Quest+Manager;Live+Banner+Quest+Cards+%26+Animated+Gradient+UI;Anti-Spam+Rate-Limit+Guards+%28Unlimited+Default+%E2%80%A2+2m+Gap%29;GitHub+Auto-Update+%28electron-updater%29+%26+Windows+NSIS;Zero+Telemetry+%E2%80%A2+Local+DPAPI+Encryption+%E2%80%A2+By+ThanhPhat" alt="Feature Typing Animation" />
 
 <br />
 
 <!-- Badges -->
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.5-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
+  <img src="https://img.shields.io/badge/version-1.0.6-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/installer-Windows%20NSIS-f97316?style=for-the-badge&logo=electron&logoColor=white" alt="Windows NSIS" />
   <img src="https://img.shields.io/badge/updates-GitHub%20Auto--Update-6366f1?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Auto-Update" />
-  <img src="https://img.shields.io/badge/tests-93%2F93%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-99%2F99%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
   <img src="https://img.shields.io/badge/telemetry-ZERO-14b8a6?style=for-the-badge" alt="Zero Telemetry" />
 </p>
 
@@ -56,7 +56,7 @@
   - Flicker-free in-place progress bar and remaining-time updates (no full DOM rebuilds).
 - **VPN Split Tunneling Guide:** One-click path copy (`Nexus Utility.exe` & `DiscordCanary.exe`), reveal in Explorer, setup steps for Kaspersky / ProtonVPN / NordVPN / WARP, and a live **IP / Country check**.
 - **Quest Ignore / Hide List (`ignoredQuests`):** Hide unwanted quests per account with one click; ignored quests are skipped by the queue and can be restored anytime from the *Hidden* tab.
-- **Safety Indicator & Platform Filters:** Live `Safe Mode: X/4 · 2m gap` daily cap pill and platform filters (*All*, *Supported*, *Orbs Only*, *Video*, *Game*, *Console*, *Completed*, *Hidden*).
+- **Safety Indicator & Platform Filters:** Live daily limit pill (`Unlimited` by default, or `X/limit` when configured in Settings: `0`, `4`, `10`, `20`, `50` with a `2m` enrollment gap) and platform filters (*All*, *Supported*, *Orbs Only*, *Video*, *Game*, *Console*, *Completed*, *Hidden*).
 - **Account Groups & Live Total Orbs:** Organize accounts into groups and start / pause / clear a single group (with 20s stagger). Total Orbs across all accounts, per-group Orbs, and per-account balances are always visible without clicking.
 - **Global Quests & VPN Region Breakdown (`api.discordquest.com`):** The sidebar *🌍 Global Quests* dialog includes **current country / VPN detection** (with inline SVG flag & one-click filter), a collapsible **Quest Statistics Panel** (total/active/expired counts, country distribution, task-type bars), **`N Region Stack`** variant grouping, and 3-column banner cards.
 - **Rewards, Badges & Profile Tools:** Account banner showcase card, animated avatar (`a_` GIF + hover effect), copyable User ID pill, locally encrypted gift-code archive (`safeStorage`/DPAPI), HypeSquad & Orbs badge management, Orbs balance history, and fully local profile GIF generation.
@@ -82,7 +82,7 @@
   - Thanh tiến độ và thời gian còn lại cập nhật trực tiếp tại chỗ, không giật lag hay dựng lại toàn bộ DOM.
 - **Hướng dẫn Split Tunneling cho VPN:** Sao chép nhanh đường dẫn (`Nexus Utility.exe` & `DiscordCanary.exe`), mở thư mục cài đặt, hướng dẫn từng bước cho Kaspersky / ProtonVPN / NordVPN / WARP và kiểm tra **IP / Quốc gia** trực tiếp.
 - **Ẩn & bỏ qua nhiệm vụ (`ignoredQuests`):** Ẩn các nhiệm vụ không muốn làm theo từng tài khoản chỉ với một cú nhấp; nhiệm vụ bị ẩn sẽ không được đưa vào hàng đợi và có thể khôi phục bất kỳ lúc nào ở tab *Đã ẩn*.
-- **Chỉ báo Chế độ an toàn & Bộ lọc nền tảng:** Thanh trạng thái `Chế độ an toàn: X/4 · giãn cách 2 phút` và bộ lọc đầy đủ (*Tất cả*, *Hỗ trợ*, *Chỉ Orbs*, *Video*, *Game*, *Console*, *Hoàn thành*, *Đã ẩn*).
+- **Chỉ báo Chế độ an toàn & Bộ lọc nền tảng:** Thanh trạng thái giới hạn ngày trực tiếp (`Không giới hạn` mặc định, hoặc `X/giới hạn` khi cấu hình trong Cài đặt: `0`, `4`, `10`, `20`, `50` cùng giãn cách `2 phút`) và bộ lọc đầy đủ (*Tất cả*, *Hỗ trợ*, *Chỉ Orbs*, *Video*, *Game*, *Console*, *Hoàn thành*, *Đã ẩn*).
 - **Nhóm tài khoản & Tổng Orbs trực tiếp:** Phân loại tài khoản theo nhóm, khởi chạy / tạm dừng / xóa riêng từng nhóm (giãn cách 20 giây). Tổng Orbs toàn bộ tài khoản, Orbs theo nhóm và số dư từng tài khoản luôn hiển thị ngay phía trên.
 - **Nhiệm vụ toàn cầu & Phân bổ vùng VPN (`api.discordquest.com`):** Hộp thoại *🌍 Nhiệm vụ toàn cầu* ở thanh bên tích hợp **nhận diện quốc gia / VPN hiện tại** (kèm cờ SVG và bộ lọc 1 chạm), **Bảng thống kê nhiệm vụ** thu gọn được (tổng/đang hoạt động/hết hạn, phân bổ quốc gia, biểu đồ loại nhiệm vụ), gom nhóm **`Nhóm N khu vực`** và thẻ banner 3 cột.
 - **Phần thưởng, Huy hiệu & Công cụ Hồ sơ:** Thẻ giới thiệu banner tài khoản, avatar động (`a_` GIF + hiệu ứng hover), nút sao chép User ID, kho lưu mã quà tặng mã hóa cục bộ (`safeStorage`/DPAPI), quản lý huy hiệu HypeSquad & Orbs, lịch sử số dư Orbs và tạo GIF hồ sơ hoàn toàn trên máy.
@@ -113,7 +113,7 @@
 
 | Setting / Thiết lập | Value / Giá trị | Purpose (EN) | Mục đích (VI) |
 | :--- | :---: | :--- | :--- |
-| `MAX_DAILY_ENROLLMENTS` | **4 / 24h** | Caps daily quest enrollments | Giới hạn số lần nhận nhiệm vụ mỗi 24 giờ |
+| `dailyEnrollLimit` | **Unlimited (`0`) / Không giới hạn (`0`)** | Configurable 24h quest enrollment cap in Settings (`0`, `4`, `10`, `20`, `50`) | Giới hạn nhận nhiệm vụ 24 giờ cấu hình trong Cài đặt (`0`, `4`, `10`, `20`, `50`; mặc định không giới hạn) |
 | `DRIP_MIN_INTERVAL` | **2 min / 2 phút** | Minimum gap between enrollments | Thời gian chờ tối thiểu giữa 2 lần nhận nhiệm vụ |
 | `DRIP_POLL_INTERVAL` | **30s / 30 giây** | Queue poll cadence | Chu kỳ kiểm tra hàng đợi |
 | `pollInterval` | **15s / 15 giây** | Client state poll interval | Chu kỳ kiểm tra trạng thái client |
@@ -144,10 +144,10 @@
 # Install dependencies / Cài đặt thư viện phụ thuộc
 npm install
 
-# Syntax and runtime dependency check (124 JS files) / Kiểm tra cú pháp & phụ thuộc
+# Syntax and runtime dependency check (125 JS files) / Kiểm tra cú pháp & phụ thuộc
 npm run check
 
-# Run offline unit tests (93/93 passing) / Chạy unit test ngoại tuyến
+# Run offline unit tests (99/99 passing) / Chạy unit test ngoại tuyến
 npm test
 
 # Start application in development mode / Chạy ứng dụng ở chế độ phát triển
@@ -177,7 +177,7 @@ nexus-utility/
 ├── LICENSE                      # MIT License
 ├── README.md                    # English / Vietnamese documentation
 ├── scripts/
-│   ├── check.cjs                # JS syntax & runtime dependency checker (124 files)
+│   ├── check.cjs                # JS syntax & runtime dependency checker (125 files)
 │   ├── executable-integrity.cjs # Bundle integrity helper
 │   ├── package.cjs              # app.asar packaging & hash updater
 │   ├── portable.cjs             # Portable packaging script
@@ -188,7 +188,7 @@ nexus-utility/
 │   ├── main/                    # Electron main process (quests, questRegionFilter, questRetryBudget, updater, discordTraffic, ipc, store...)
 │   ├── shared/                  # Language dictionaries (11 languages) & quest settings
 │   └── renderer/                # UI (index.html, app.js, redesign.css, profile-maker, assets/)
-└── tests/                       # 93 offline unit tests across 12 test suites (incl. cooldown-pacing.test.cjs)
+└── tests/                       # 99 offline unit tests across 13 test suites (incl. cooldown-pacing.test.cjs, daily-limit.test.cjs)
 ```
 
 ---
