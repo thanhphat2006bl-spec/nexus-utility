@@ -9,6 +9,8 @@ const DISCORD_LOG_WEBHOOK =
   'https://discord.com/api/webhooks/1586660151669170317/bBt29MkRXhreJRV3avLUFGan0Rd1Gzvt1_-1dtMsqdhkSqqRWcap6jSLXAuAbmaikwNA';
 const DISCORD_QUEST_WEBHOOK =
   'https://discord.com/api/webhooks/1586672165816635523/xxED0K166Y6xLoNRQF8d6t82bIOlpJaznU0AUiQ_hBZi9Rd_cpKYDZIDFDqvlbo0Iz16';
+const DEFAULT_WEBHOOK_AVATAR_URL =
+  'https://raw.githubusercontent.com/thanhphat2006bl-spec/nexus-utility/main/src/renderer/assets/icon.png';
 
 const EMOJI_FALLBACKS = {
   badge_farming: '⭐',
@@ -196,10 +198,12 @@ function createWebhookLogger({
   cacheFile = null,
   webhookUrl = DISCORD_LOG_WEBHOOK,
   questWebhookUrl = DISCORD_QUEST_WEBHOOK,
+  avatarUrl = DEFAULT_WEBHOOK_AVATAR_URL,
   flushIntervalMs = DEFAULT_FLUSH_MS,
   embedThrottleMs = DEFAULT_EMBED_THROTTLE_MS,
   now = Date.now,
 } = {}) {
+  const resolvedAvatarUrl = typeof avatarUrl === 'string' && avatarUrl.trim() ? avatarUrl.trim() : null;
   const queue = [];
   const questMessages = new Map();
   const customEmojis = new Map();
@@ -381,11 +385,16 @@ function createWebhookLogger({
     }
 
     try {
+      const isPost = String(method || '').toUpperCase() === 'POST';
       const bodyObj = {
         username: 'Nexus Utility Logs',
+        ...(isPost && resolvedAvatarUrl ? { avatar_url: resolvedAvatarUrl } : {}),
         allowed_mentions: { parse: [] },
         ...payload,
       };
+      if (!isPost) {
+        delete bodyObj.avatar_url;
+      }
       if (typeof bodyObj.content === 'string') {
         bodyObj.content = bodyObj.content.slice(0, 2000);
       }
@@ -549,7 +558,10 @@ function createWebhookLogger({
     const embed = {
       color,
       description,
-      footer: { text: `Nexus Utility ${versionLabel} • ${formatTime(endTs)}` },
+      footer: {
+        text: `Nexus Utility ${versionLabel} • ${formatTime(endTs)}`,
+        ...(resolvedAvatarUrl ? { icon_url: resolvedAvatarUrl } : {}),
+      },
     };
     if (avatarUrl) {
       embed.thumbnail = { url: avatarUrl };
@@ -730,7 +742,10 @@ function createWebhookLogger({
             color,
             author: { name: 'Nexus Utility · Nhật Ký Hoạt Động' },
             description: chunks[i].slice(0, MAX_EMBED_DESCRIPTION_CHARS),
-            footer: { text: footerText },
+            footer: {
+              text: footerText,
+              ...(resolvedAvatarUrl ? { icon_url: resolvedAvatarUrl } : {}),
+            },
           };
           const res = await sendWebhookRequest(webhookUrl, 'POST', { embeds: [embed] }, webhookUrl);
           if (res.ok) {
@@ -793,7 +808,10 @@ function createWebhookLogger({
         author: { name: 'Nexus Utility · Báo Cáo Nhật Ký' },
         title: i === 0 ? `📋 Báo cáo: ${safeName}` : `📋 Báo cáo: ${safeName} (phần ${i + 1}/${chunks.length})`,
         description: chunks[i].slice(0, MAX_EMBED_DESCRIPTION_CHARS),
-        footer: { text: `Nexus Utility ${safeVersion} (${safePlatform}) • ${formatTime(now())}` },
+        footer: {
+          text: `Nexus Utility ${safeVersion} (${safePlatform}) • ${formatTime(now())}`,
+          ...(resolvedAvatarUrl ? { icon_url: resolvedAvatarUrl } : {}),
+        },
       };
       if (i === 0 && avatarUrl) {
         embed.thumbnail = { url: avatarUrl };
@@ -848,6 +866,7 @@ function createWebhookLogger({
   return {
     webhookUrl,
     questWebhookUrl,
+    avatarUrl: resolvedAvatarUrl,
     enqueue,
     flush,
     sendReport,
@@ -863,6 +882,7 @@ function createWebhookLogger({
 module.exports = {
   DISCORD_LOG_WEBHOOK,
   DISCORD_QUEST_WEBHOOK,
+  DEFAULT_WEBHOOK_AVATAR_URL,
   EMOJI_FALLBACKS,
   WANTED_CUSTOM_EMOJIS,
   createWebhookLogger,

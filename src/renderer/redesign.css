@@ -1626,7 +1626,7 @@ textarea:focus-visible,
 }
 
 button.primary,
-.qreward-btn:not(.claim):not(.pause):not(.resume):not(.stop):not(.running):not(.queued):not(.claimed):not(.vpn-needed):not(.manual-discord) {
+.qreward-btn:not(.claim):not(.pause):not(.resume):not(.stop):not(.running):not(.queued):not(.claimed):not(.vpn-needed):not(.manual-discord):not(.console-manual) {
   background: linear-gradient(125deg, #6b5bf5 0%, var(--accent) 52%, #0ea5e9 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #fff;
@@ -1634,7 +1634,7 @@ button.primary,
 }
 
 button.primary:hover:not(:disabled),
-.qreward-btn:not(.claim):not(.pause):not(.resume):not(.stop):not(.running):not(.queued):not(.claimed):not(.vpn-needed):not(.manual-discord):hover:not(:disabled) {
+.qreward-btn:not(.claim):not(.pause):not(.resume):not(.stop):not(.running):not(.queued):not(.claimed):not(.vpn-needed):not(.manual-discord):not(.console-manual):hover:not(:disabled) {
   background: linear-gradient(125deg, var(--accent-hover) 0%, #8b7dff 52%, #22c1f8 100%);
   transform: translate3d(0, -1px, 0);
   box-shadow: 0 10px 24px -10px rgba(56, 189, 248, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.24);
@@ -1987,6 +1987,16 @@ button.nitro:disabled,
   color: #fff;
   background: linear-gradient(125deg, var(--accent), var(--accent-2));
   box-shadow: 0 4px 12px -6px rgba(124, 108, 246, 0.8);
+}
+
+.qfilter-btn.out-of-region-tab.has-count:not(.active) {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.qfilter-btn.out-of-region-tab.has-count:not(.active):hover {
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.22);
 }
 
 .quest-sort-select {
@@ -2355,6 +2365,12 @@ table.quests .qbadge.voice-hint {
   border-color: rgba(56, 189, 248, 0.28);
 }
 
+table.quests .qbadge.console-hint {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.34);
+  color: #fda4af;
+}
+
 table.quests .qmeta-row {
   display: flex;
   flex-wrap: wrap;
@@ -2395,6 +2411,8 @@ table.quests .qmeta-chip.vpn-info {
   color: #f5d0fe;
   border-color: rgba(236, 111, 232, 0.3);
   background: rgba(236, 111, 232, 0.09);
+  white-space: normal;
+  line-height: 1.35;
 }
 
 table.quests .progress-wrap {
@@ -2513,6 +2531,30 @@ table.quests .qreward-btn.manual-discord:hover:not(:disabled) {
   border-color: rgba(245, 185, 66, 0.56);
   color: #fef3c7;
   transform: translate3d(0, -1px, 0);
+}
+
+table.quests .qreward-btn.console-manual {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.12), rgba(27, 32, 48, 0.92));
+  border: 1px solid rgba(244, 63, 94, 0.36);
+  color: #fda4af;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+table.quests .qreward-btn.console-manual:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.22), rgba(35, 42, 62, 0.96));
+  border-color: rgba(244, 63, 94, 0.58);
+  color: #fecdd3;
+  transform: translate3d(0, -1px, 0);
+}
+
+table.quests .qreward-btn.out-of-region-btn:disabled {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #fcd34d;
+  opacity: 0.82;
+  cursor: not-allowed;
+  font-weight: 600;
 }
 
 /* ---------- nitro view ---------- */

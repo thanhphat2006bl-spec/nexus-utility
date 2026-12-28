@@ -160,6 +160,7 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
       const list = await cdp.evaluate(S.listCandidatesSnippet(settings.orbOnly, settings.queueOrder, {
         currentCountry: regionCtx.currentCountry,
         regionMap: serializedRegions,
+        includeConsoleIds: Array.isArray(drip.queue) ? drip.queue : [],
       }));
       if (!current() || !list?.ok || drip.paused) return;
       if (settings.autoClaim === true && Array.isArray(list.claimable) && list.claimable.length && account.discordId) {
@@ -190,6 +191,7 @@ function installNativeQuestController(Manager, { snippets: S, sleep, enrollmentI
       const byId = new Map();
       for (const q of (list.candidates || [])) {
         if (!q?.id) continue;
+        if (q.consoleOnly && !drip.queue.includes(q.id)) continue;
         const regEval = q.outOfRegion
           ? { outOfRegion: true }
           : evaluateQuestRegion(q, regionCtx.regionMap, regionCtx.currentCountry);

@@ -55,6 +55,9 @@ jobs:
           } elseif ($ver -eq '1.0.6') {
             $title = "Nexus Utility v1.0.6"
             $notes = "Nexus Utility v1.0.6 — Enables unlimited daily quest enrollment by default (0), adds a configurable 24h enrollment limit in Settings (0, 4, 10, 20, 50), and updates the live safety status pill."
+          } elseif ($ver -eq '1.0.7') {
+            $title = "Nexus Utility v1.0.7"
+            $notes = "Nexus Utility v1.0.7 — Adds Nexus Utility webhook avatar branding, excludes Console quests (PLAY_ON_XBOX / PLAY_ON_PLAYSTATION) from auto-queueing (manual start only), expands the supported country map, and adds the Out of Region (Ngoài khu vực) filter tab."
           } else {
             $title = "Nexus Utility v$ver"
             $notes = "Nexus Utility v$ver Windows NSIS release."

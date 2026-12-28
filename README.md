@@ -16,12 +16,12 @@
 
 <!-- Badges -->
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.6-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
+  <img src="https://img.shields.io/badge/version-1.0.7-4f46e5?style=for-the-badge&logo=electron&logoColor=white" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/installer-Windows%20NSIS-f97316?style=for-the-badge&logo=electron&logoColor=white" alt="Windows NSIS" />
   <img src="https://img.shields.io/badge/updates-GitHub%20Auto--Update-6366f1?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Auto-Update" />
-  <img src="https://img.shields.io/badge/tests-99%2F99%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
+  <img src="https://img.shields.io/badge/tests-109%2F109%20Passing-7c3aed?style=for-the-badge" alt="Tests" />
   <img src="https://img.shields.io/badge/telemetry-ZERO-14b8a6?style=for-the-badge" alt="Zero Telemetry" />
 </p>
 
@@ -56,10 +56,10 @@
   - Flicker-free in-place progress bar and remaining-time updates (no full DOM rebuilds).
 - **VPN Split Tunneling Guide:** One-click path copy (`Nexus Utility.exe` & `DiscordCanary.exe`), reveal in Explorer, setup steps for Kaspersky / ProtonVPN / NordVPN / WARP, and a live **IP / Country check**.
 - **Quest Ignore / Hide List (`ignoredQuests`):** Hide unwanted quests per account with one click; ignored quests are skipped by the queue and can be restored anytime from the *Hidden* tab.
-- **Safety Indicator & Platform Filters:** Live daily limit pill (`Unlimited` by default, or `X/limit` when configured in Settings: `0`, `4`, `10`, `20`, `50` with a `2m` enrollment gap) and platform filters (*All*, *Supported*, *Orbs Only*, *Video*, *Game*, *Console*, *Completed*, *Hidden*).
+- **Safety Indicator & Platform Filters:** Live daily limit pill (`Unlimited` by default, or `X/limit` when configured in Settings: `0`, `4`, `10`, `20`, `50` with a `2m` enrollment gap), platform filters (*All*, *Supported*, *Orbs Only*, *Video*, *Game*, *Console*, *Completed*, *Hidden*), and a dedicated **Ngoài khu vực (Out of Region)** filter tab with expanded country support (`VN`, `SG`, `MY`, `TW`, `HK`, `GB`/`UK`, `DE`, `FR`, `US`, and more) showing target VPN country badges. Console quests (`PLAY_ON_XBOX` / `PLAY_ON_PLAYSTATION`) are excluded from auto-queueing (*Queue All* / *Auto-Queue*) and available via manual console start only.
 - **Account Groups & Live Total Orbs:** Organize accounts into groups and start / pause / clear a single group (with 20s stagger). Total Orbs across all accounts, per-group Orbs, and per-account balances are always visible without clicking.
 - **Global Quests & VPN Region Breakdown (`api.discordquest.com`):** The sidebar *🌍 Global Quests* dialog includes **current country / VPN detection** (with inline SVG flag & one-click filter), a collapsible **Quest Statistics Panel** (total/active/expired counts, country distribution, task-type bars), **`N Region Stack`** variant grouping, and 3-column banner cards.
-- **Rewards, Badges & Profile Tools:** Account banner showcase card, animated avatar (`a_` GIF + hover effect), copyable User ID pill, locally encrypted gift-code archive (`safeStorage`/DPAPI), HypeSquad & Orbs badge management, Orbs balance history, and fully local profile GIF generation.
+- **Rewards, Badges & Profile Tools:** Account banner showcase card, animated avatar (`a_` GIF + hover effect), copyable User ID pill, locally encrypted gift-code archive (`safeStorage`/DPAPI), HypeSquad & Orbs badge management, Orbs balance history, fully local profile GIF generation, and Discord webhook logging with Nexus Utility avatar branding.
 - **GitHub Auto-Update (`electron-updater`):** Automatically checks GitHub Releases on `thanhphat2006bl-spec/nexus-utility` via `latest.yml` and `.blockmap` delta packages, supporting background download and one-click restart & install.
 - **Smooth, Lag-Free UI:** Indigo / violet / cyan gradient animations, embedded animated Discord Orb logo, zero heavy `backdrop-filter: blur`, `prefers-reduced-motion` support, and **11 languages** (`VI, EN, TR, RU, ZH, ES, PT, DE, FR, PL, UK`).
 
@@ -82,10 +82,10 @@
   - Thanh tiến độ và thời gian còn lại cập nhật trực tiếp tại chỗ, không giật lag hay dựng lại toàn bộ DOM.
 - **Hướng dẫn Split Tunneling cho VPN:** Sao chép nhanh đường dẫn (`Nexus Utility.exe` & `DiscordCanary.exe`), mở thư mục cài đặt, hướng dẫn từng bước cho Kaspersky / ProtonVPN / NordVPN / WARP và kiểm tra **IP / Quốc gia** trực tiếp.
 - **Ẩn & bỏ qua nhiệm vụ (`ignoredQuests`):** Ẩn các nhiệm vụ không muốn làm theo từng tài khoản chỉ với một cú nhấp; nhiệm vụ bị ẩn sẽ không được đưa vào hàng đợi và có thể khôi phục bất kỳ lúc nào ở tab *Đã ẩn*.
-- **Chỉ báo Chế độ an toàn & Bộ lọc nền tảng:** Thanh trạng thái giới hạn ngày trực tiếp (`Không giới hạn` mặc định, hoặc `X/giới hạn` khi cấu hình trong Cài đặt: `0`, `4`, `10`, `20`, `50` cùng giãn cách `2 phút`) và bộ lọc đầy đủ (*Tất cả*, *Hỗ trợ*, *Chỉ Orbs*, *Video*, *Game*, *Console*, *Hoàn thành*, *Đã ẩn*).
+- **Chỉ báo Chế độ an toàn & Bộ lọc nền tảng:** Thanh trạng thái giới hạn ngày trực tiếp (`Không giới hạn` mặc định, hoặc `X/giới hạn` khi cấu hình trong Cài đặt: `0`, `4`, `10`, `20`, `50` cùng giãn cách `2 phút`), bộ lọc đầy đủ (*Tất cả*, *Hỗ trợ*, *Chỉ Orbs*, *Video*, *Game*, *Console*, *Hoàn thành*, *Đã ẩn*), cùng tab **Ngoài khu vực (Out of Region)** riêng biệt với bản đồ quốc gia mở rộng (`VN`, `SG`, `MY`, `TW`, `HK`, `GB`/`UK`, `DE`, `FR`, `US`, v.v.) hiển thị huy hiệu quốc gia VPN mục tiêu. Nhiệm vụ Console (`PLAY_ON_XBOX` / `PLAY_ON_PLAYSTATION`) được loại trừ khỏi tự động xếp hàng (*Xếp hàng tất cả* / *Tự động xếp hàng*) và chỉ chạy khi bấm thủ công.
 - **Nhóm tài khoản & Tổng Orbs trực tiếp:** Phân loại tài khoản theo nhóm, khởi chạy / tạm dừng / xóa riêng từng nhóm (giãn cách 20 giây). Tổng Orbs toàn bộ tài khoản, Orbs theo nhóm và số dư từng tài khoản luôn hiển thị ngay phía trên.
 - **Nhiệm vụ toàn cầu & Phân bổ vùng VPN (`api.discordquest.com`):** Hộp thoại *🌍 Nhiệm vụ toàn cầu* ở thanh bên tích hợp **nhận diện quốc gia / VPN hiện tại** (kèm cờ SVG và bộ lọc 1 chạm), **Bảng thống kê nhiệm vụ** thu gọn được (tổng/đang hoạt động/hết hạn, phân bổ quốc gia, biểu đồ loại nhiệm vụ), gom nhóm **`Nhóm N khu vực`** và thẻ banner 3 cột.
-- **Phần thưởng, Huy hiệu & Công cụ Hồ sơ:** Thẻ giới thiệu banner tài khoản, avatar động (`a_` GIF + hiệu ứng hover), nút sao chép User ID, kho lưu mã quà tặng mã hóa cục bộ (`safeStorage`/DPAPI), quản lý huy hiệu HypeSquad & Orbs, lịch sử số dư Orbs và tạo GIF hồ sơ hoàn toàn trên máy.
+- **Phần thưởng, Huy hiệu & Công cụ Hồ sơ:** Thẻ giới thiệu banner tài khoản, avatar động (`a_` GIF + hiệu ứng hover), nút sao chép User ID, kho lưu mã quà tặng mã hóa cục bộ (`safeStorage`/DPAPI), quản lý huy hiệu HypeSquad & Orbs, lịch sử số dư Orbs, tạo GIF hồ sơ hoàn toàn trên máy và ghi log webhook Discord kèm avatar thương hiệu Nexus Utility.
 - **Tự động cập nhật từ GitHub (`electron-updater`):** Tự động kiểm tra GitHub Releases trên `thanhphat2006bl-spec/nexus-utility` qua `latest.yml` và gói cập nhật vi sai `.blockmap`, hỗ trợ tải nền và khởi động lại để cài đặt trong một lần bấm.
 - **Giao diện mượt mà, không giật lag:** Chủ đề gradient Indigo / Violet / Cyan, logo Discord Orb động tích hợp sẵn, loại bỏ `backdrop-filter: blur` nặng nề, hỗ trợ `prefers-reduced-motion` và **11 ngôn ngữ** (`VI, EN, TR, RU, ZH, ES, PT, DE, FR, PL, UK`).
 
@@ -101,7 +101,7 @@
 | `PLAY_ON_DESKTOP` | Play on desktop | Chơi game trên máy tính | ✅ Auto / Tự động | `RunningGameStore` hook + `35s` heartbeat |
 | `PLAY_ON_DESKTOP_V2` | Play on desktop (V2) | Chơi game trên máy tính (V2) | ✅ Auto / Tự động | `RunningGameStore` hook + `35s` heartbeat |
 | `STREAM_ON_DESKTOP` | Stream on desktop | Phát trực tiếp màn hình | ✅ Auto / Tự động | Requires voice channel + stream session / Cần kênh thoại + stream |
-| `PLAY_ON_PLAYSTATION` / `XBOX` | Console quests | Nhiệm vụ Console | ✅ Platform Mapped | Auto-maps reward platform (`PS = 3`, `Xbox = 2`) |
+| `PLAY_ON_PLAYSTATION` / `XBOX` | Console quests | Nhiệm vụ Console | ⚠️ Manual Start / Thủ công | Excluded from auto-queue; manual start only & platform mapped (`PS = 3`, `Xbox = 2`) |
 | `ACHIEVEMENT_IN_ACTIVITY` | Activity achievement | Thành tựu Activity | ⚠️ Manual / Thủ công | Must be completed manually in Discord / Cần tự hoàn thành trong Discord |
 
 > **Queue Priority / Thứ tự ưu tiên hàng đợi:** Customizable via drag-and-drop in Settings (default: **Reward → Speed → Date**). Region-locked quests requiring a VPN are automatically placed at the end of the queue.
@@ -144,10 +144,10 @@
 # Install dependencies / Cài đặt thư viện phụ thuộc
 npm install
 
-# Syntax and runtime dependency check (125 JS files) / Kiểm tra cú pháp & phụ thuộc
+# Syntax and runtime dependency check (127 JS files) / Kiểm tra cú pháp & phụ thuộc
 npm run check
 
-# Run offline unit tests (99/99 passing) / Chạy unit test ngoại tuyến
+# Run offline unit tests (109/109 passing) / Chạy unit test ngoại tuyến
 npm test
 
 # Start application in development mode / Chạy ứng dụng ở chế độ phát triển
@@ -177,7 +177,7 @@ nexus-utility/
 ├── LICENSE                      # MIT License
 ├── README.md                    # English / Vietnamese documentation
 ├── scripts/
-│   ├── check.cjs                # JS syntax & runtime dependency checker (125 files)
+│   ├── check.cjs                # JS syntax & runtime dependency checker (127 files)
 │   ├── executable-integrity.cjs # Bundle integrity helper
 │   ├── package.cjs              # app.asar packaging & hash updater
 │   ├── portable.cjs             # Portable packaging script
@@ -185,10 +185,10 @@ nexus-utility/
 │   └── start.cjs                # Development launcher
 ├── src/
 │   ├── preload.js               # Context-isolated IPC preload bridge
-│   ├── main/                    # Electron main process (quests, questRegionFilter, questRetryBudget, updater, discordTraffic, ipc, store...)
+│   ├── main/                    # Electron main process (quests, questRegionFilter, questRetryBudget, webhookLogger, updater, discordTraffic, ipc, store...)
 │   ├── shared/                  # Language dictionaries (11 languages) & quest settings
 │   └── renderer/                # UI (index.html, app.js, redesign.css, profile-maker, assets/)
-└── tests/                       # 99 offline unit tests across 13 test suites (incl. cooldown-pacing.test.cjs, daily-limit.test.cjs)
+└── tests/                       # 109 offline unit tests across 15 test suites (incl. webhook-avatar.test.cjs, console-and-region-ui.test.cjs)
 ```
 
 ---

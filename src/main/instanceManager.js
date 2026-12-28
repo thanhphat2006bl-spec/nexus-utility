@@ -151,6 +151,18 @@ function removeUnsupportedQuestPicks(drip, unsupportedIds = []) {
   return selected.map(id => ({ id }));
 }
 
+const CONSOLE_TASK_TYPES = new Set(['PLAY_ON_XBOX', 'PLAY_ON_PLAYSTATION', 'PLAY_ON_CONSOLE']);
+const PC_TASK_TYPES = new Set(['PLAY_ON_DESKTOP', 'PLAY_ON_DESKTOP_V2', 'STREAM_ON_DESKTOP', 'WATCH_VIDEO', 'WATCH_VIDEO_ON_MOBILE', 'PLAY_ACTIVITY']);
+
+function isConsoleOnlyQuest(quest) {
+  if (!quest || typeof quest !== 'object') return false;
+  if (quest.consoleOnly === true) return true;
+  const types = Array.isArray(quest.taskTypes)
+    ? quest.taskTypes
+    : (quest.taskType ? [quest.taskType] : []);
+  return types.some(t => CONSOLE_TASK_TYPES.has(t)) && !types.some(t => PC_TASK_TYPES.has(t));
+}
+
 const QUEST_WATCH_ROUTE_RE = /^https:\/\/(?:[a-z]+\.)?discord\.com\/api(?:\/v\d+)?\/(?:quests\/(?:@me(?:\?|$)|([^/?]+)\/(enroll|video-progress|heartbeat|claim-reward)(?:\?|$))|(users\/@me\/virtual-currency\/balance)(?:\?|$))/;
 
 function sanitizeHttp403Text(value, maxLen = 140) {
@@ -322,7 +334,7 @@ class InstanceManager {
     state.currentCountry = currentCountry || null;
     if (Array.isArray(state.quests)) {
       state.quests = annotateQuestsWithRegion(state.quests, regionMap, currentCountry);
-      const openInRegion = state.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt && !q.outOfRegion);
+      const openInRegion = state.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt && !q.outOfRegion && !isConsoleOnlyQuest(q));
       state.potentialOrbs = openInRegion.reduce((sum, q) => sum + (Number(q.orbQuantity) || 0), 0);
       state.availableQuestCount = openInRegion.length;
     }
@@ -3507,9 +3519,14 @@ class InstanceManager {
     const ignoredSet = new Set(Array.isArray(account.ignoredQuests) ? account.ignoredQuests.map(String) : []);
     const before = inst.drip.queue.length;
     let skippedManual = 0;
+    let skippedConsole = Number(list.skippedConsole) || 0;
     for (const c of list.candidates) {
       if (c.supported === false) {
         skippedManual++;
+        continue;
+      }
+      if (isConsoleOnlyQuest(c)) {
+        skippedConsole++;
         continue;
       }
       if (c.outOfRegion || evaluateQuestRegion(c, regionMap, currentCountry).outOfRegion) continue;
@@ -3520,9 +3537,14 @@ class InstanceManager {
     const added = inst.drip.queue.length - before;
 
     inst.drip.pending = inst.drip.queue.slice();
-    const skipNote = skippedManual > 0
-      ? " Đã bỏ qua " + skippedManual + " nhiệm vụ thủ công (cần tự làm trong Discord)."
-      : "";
+    const skipParts = [];
+    if (skippedManual > 0) {
+      skipParts.push("Đã bỏ qua " + skippedManual + " nhiệm vụ thủ công (cần tự làm trong Discord).");
+    }
+    if (skippedConsole > 0) {
+      skipParts.push("Đã bỏ qua " + skippedConsole + " nhiệm vụ Console (cần máy Xbox/PlayStation).");
+    }
+    const skipNote = skipParts.length ? " " + skipParts.join(" ") : "";
     this.log(
       inst,
       (added
@@ -3540,7 +3562,7 @@ class InstanceManager {
       if (embedState) void this.webhookLogger?.syncQuestEmbed(embedState);
     }
 
-    return { ok: true, added, skippedManual, queued: inst.drip.queue.length, pending: inst.drip.pending || inst.drip.queue };
+    return { ok: true, added, skippedManual, skippedConsole, queued: inst.drip.queue.length, pending: inst.drip.pending || inst.drip.queue };
   }
 
   async autoQueueNew(inst, state) {
@@ -3578,6 +3600,7 @@ class InstanceManager {
 
     const wanted = list.candidates.filter(c =>
       c.supported !== false &&
+      !isConsoleOnlyQuest(c) &&
       !c.outOfRegion &&
       !evaluateQuestRegion(c, regionMap, currentCountry).outOfRegion &&
       fresh.includes(c.id) &&

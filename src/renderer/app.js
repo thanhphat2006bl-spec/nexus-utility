@@ -701,6 +701,7 @@ function getQueueableQuestsForAccount(id, snap) {
     !q.completedAt &&
     !q.claimedAt &&
     !isQuestOutOfRegion(q) &&
+    !q.consoleOnly &&
     q.queueable !== false &&
     q.supported !== false &&
     (!orbOnly || q.isOrb) &&
@@ -1414,6 +1415,7 @@ function updateStats(id, refs, snap) {
   const open = known
     ? lastState.quests.filter(q => !q.expired && !q.completedAt && !q.claimedAt &&
       !isQuestOutOfRegion(q) &&
+      !q.consoleOnly &&
       (useDiscord || q.queueable !== false) && (!orbOnly || q.isOrb))
     : [];
   const openOrbs = open.reduce((sum, q) => sum + (q.orbQuantity || 0), 0);
@@ -2045,21 +2047,33 @@ function _renderQuestsInternal(id, refs) {
   const ignoredBtn = refs.filterBtns?.find(b => b.dataset.filter === "ignored");
   if (ignoredBtn) ignoredBtn.textContent = ignoredCount ? `Đã ẩn (${ignoredCount})` : "Đã ẩn";
 
+  const outOfRegionCount = effectiveQuests.filter(q => !q.expired && isQuestOutOfRegion(q)).length;
+  const outOfRegionBtn = refs.filterBtns?.find(b => b.dataset.filter === "out-of-region");
+  if (outOfRegionBtn) {
+    outOfRegionBtn.textContent = outOfRegionCount ? `Ngoài khu vực (${outOfRegionCount})` : "Ngoài khu vực";
+    outOfRegionBtn.classList.toggle("has-count", outOfRegionCount > 0);
+  }
+
   renderEnrollCooldown(id, refs, snap);
 
   let filtered = effectiveQuests.filter(q => {
     if (q.expired) return false;
-    if (isQuestOutOfRegion(q)) return false;
-    const isIgnored = ignoredSet.has(String(q.id));
-    if (filterTab === "ignored") return isIgnored;
-    if (isIgnored) return false;
-    if (orbOnly && filterTab === "all" && !q.isOrb) return false;
-    if (filterTab === "supported" && q.supported !== true) return false;
-    if (filterTab === "orb" && !q.isOrb) return false;
-    if (filterTab === "video" && !String(q.taskType || "").includes("VIDEO")) return false;
-    if (filterTab === "desktop" && !["PLAY_ON_DESKTOP", "PLAY_ON_DESKTOP_V2", "STREAM_ON_DESKTOP", "PLAY_ACTIVITY"].includes(q.taskType)) return false;
-    if (filterTab === "console" && !q.consoleOnly && !["PLAY_ON_XBOX", "PLAY_ON_PLAYSTATION"].includes(q.taskType)) return false;
-    if (filterTab === "completed" && !q.completedAt && !q.claimedAt) return false;
+    const outOfRegion = isQuestOutOfRegion(q);
+    if (filterTab === "out-of-region") {
+      if (!outOfRegion) return false;
+    } else {
+      if (outOfRegion) return false;
+      const isIgnored = ignoredSet.has(String(q.id));
+      if (filterTab === "ignored") return isIgnored;
+      if (isIgnored) return false;
+      if (orbOnly && filterTab === "all" && !q.isOrb) return false;
+      if (filterTab === "supported" && q.supported !== true) return false;
+      if (filterTab === "orb" && !q.isOrb) return false;
+      if (filterTab === "video" && !String(q.taskType || "").includes("VIDEO")) return false;
+      if (filterTab === "desktop" && !["PLAY_ON_DESKTOP", "PLAY_ON_DESKTOP_V2", "STREAM_ON_DESKTOP", "PLAY_ACTIVITY"].includes(q.taskType)) return false;
+      if (filterTab === "console" && !q.consoleOnly && !["PLAY_ON_XBOX", "PLAY_ON_PLAYSTATION", "PLAY_ON_CONSOLE"].includes(q.taskType)) return false;
+      if (filterTab === "completed" && !q.completedAt && !q.claimedAt) return false;
+    }
 
     if (search) {
       const qname = (q.name || "").toLowerCase();
@@ -2108,6 +2122,7 @@ function _renderQuestsInternal(id, refs) {
     if (q.completedAt && !q.claimedAt) return 20000;
     if (q.claimedAt) return 100000;
 
+    if (q.consoleOnly) return 75000;
     if (q.vpnRequired) return 80000;
     if (q.supported === false) return 90000;
     return 30000;
@@ -2203,6 +2218,7 @@ function _renderQuestsInternal(id, refs) {
     const loaded = !!(stateData && stateData.questsLoaded) || effectiveQuests.length > 0;
     const visibleQuests = effectiveQuests.filter(q => !q.expired && !isQuestOutOfRegion(q));
     const filteredOut = loaded && visibleQuests.length > 0;
+    const emptyOutOfRegion = filterTab === "out-of-region" && loaded && !search && outOfRegionCount === 0;
     tbody.innerHTML =
       '<tr><td colspan="5" class="empty">' +
       (snap && snap.status === "blocked"
@@ -2213,10 +2229,12 @@ function _renderQuestsInternal(id, refs) {
         ? "Đang tải nhiệm vụ…"
         : search
         ? "Không tìm thấy nhiệm vụ nào khớp với tìm kiếm của bạn."
+        : emptyOutOfRegion
+        ? "Không có nhiệm vụ nào bị giới hạn ngoài khu vực cho IP hiện tại."
         : filteredOut
         ? "Không có nhiệm vụ nào trong bộ lọc này — hãy đổi bộ lọc để xem các nhiệm vụ khác."
         : "Chưa có nhiệm vụ nào.") +
-      (filteredOut || search || filterTab !== "all"
+      (filteredOut || emptyOutOfRegion || search || filterTab !== "all"
         ? '<br/><button type="button" class="ghost small reset-filter-btn" style="margin-top:10px;cursor:pointer">Đặt lại bộ lọc</button>'
         : "") +
       "</td></tr>";
@@ -2249,7 +2267,7 @@ function _renderQuestsInternal(id, refs) {
     sigParts.push([
       q.id, q.enrolledAt ? 1 : 0, q.completedAt ? 1 : 0, q.claimedAt ? 1 : 0,
       isR ? 1 : 0, isQ ? 1 : 0, e?.queuePosition ?? pendingOrder.get(q.id) ?? "",
-      q.orbQuantity || 0, q.vpnRequired ? q.targetCountry || "1" : 0, q.supported === false ? 0 : 1, q.supportReason || "",
+      q.orbQuantity || 0, q.outOfRegion ? 1 : 0, q.vpnRequired ? q.targetCountry || "1" : 0, q.consoleOnly ? 1 : 0, q.supported === false ? 0 : 1, q.supportReason || "",
     ].join(":"));
   }
   const renderSig = sigParts.join("|");
@@ -2322,6 +2340,13 @@ function _renderQuestsInternal(id, refs) {
         '<button class="qreward-btn queued qdequeue" data-id="' + esc(q.id) + '"' +
         (connected ? "" : " disabled") +
         ' title="Xóa nhiệm vụ này khỏi hàng đợi">Trong hàng đợi (#' + place + ")</button>";
+    } else if (isQuestOutOfRegion(q)) {
+      const vpnHint = q.vpnNote || (q.targetCountryName
+        ? `Chuyển VPN sang ${q.targetCountryFlag ? q.targetCountryFlag + ' ' : ''}${q.targetCountryName}${q.targetCountry ? ' (' + q.targetCountry + ')' : ''} rồi nhấn Làm mới`
+        : 'Chuyển VPN sang khu vực được hỗ trợ rồi nhấn Làm mới');
+      action =
+        '<button type="button" class="qreward-btn vpn-needed out-of-region-btn" disabled title="' + esc(vpnHint) + '">' +
+        'Ngoài khu vực (cần VPN)</button>';
     } else if (q.supported === false) {
       action =
         '<button type="button" class="qreward-btn manual-discord" data-external-url="https://discord.com/quests/' + esc(q.id) + '" ' +
@@ -2332,6 +2357,12 @@ function _renderQuestsInternal(id, refs) {
         (connected ? "" : " disabled") +
         ' title="' + esc(q.vpnNote || 'Nhiệm vụ này yêu cầu VPN') + '">' +
         '🌍 VPN: ' + esc(q.targetCountry || 'US') + '</button>';
+    } else if (q.consoleOnly) {
+      action =
+        '<button class="qreward-btn console-manual qenqueue" data-id="' + esc(q.id) + '"' +
+        (connected ? "" : " disabled") +
+        ' title="Nhiệm vụ Console không tự động xếp hàng — nhấn để thử chạy thủ công nếu tài khoản đã liên kết Xbox/PlayStation">' +
+        (queueBusy ? "Thêm hàng đợi (Console)" : "Thử chạy (Console)") + "</button>";
     } else {
       action =
         '<button class="qreward-btn qenqueue" data-id="' + esc(q.id) + '"' +
@@ -2365,7 +2396,9 @@ function _renderQuestsInternal(id, refs) {
 
     let supportBadge = "";
     if (!q.completedAt && !q.claimedAt) {
-      if (q.supportReason === 'desktop-unsupported') {
+      if (q.consoleOnly) {
+        supportBadge = '<span class="qbadge console-hint" title="Nhiệm vụ Console không tự động đưa vào hàng đợi; cần máy Xbox/PlayStation liên kết">Cần máy Console (Xbox/PS)</span>';
+      } else if (q.supportReason === 'desktop-unsupported') {
         supportBadge = '<span class="qbadge unsupported" title="Nhiệm vụ chơi game trên PC không chạy tự động trong phiên bản tùy chỉnh này">Thủ công</span>';
       } else if (q.supportReason === 'achievement-manual') {
         supportBadge = '<span class="qbadge unsupported" title="Thành tựu hoạt động này cần được hoàn thành thủ công trong Discord">Thủ công</span>';
@@ -2375,8 +2408,18 @@ function _renderQuestsInternal(id, refs) {
     }
 
     let vpnBadge = "";
-    if (q.vpnRequired) {
-      vpnBadge = '<span class="qbadge vpn-badge" title="' + esc(q.vpnNote || 'Nhiệm vụ này yêu cầu VPN') + '">🌍 VPN: ' + esc(q.targetCountryFlag || '🇺🇸') + ' ' + esc(q.targetCountry || 'US') + '</span>';
+    if (isQuestOutOfRegion(q) || q.vpnRequired) {
+      const flag = q.targetCountryFlag || '🌍';
+      const countryName = q.targetCountryName || '';
+      const countryCode = q.targetCountry || '';
+      const countryLabel = countryName && countryCode
+        ? `${flag} ${countryName} (${countryCode})`
+        : countryName
+        ? `${flag} ${countryName}`
+        : countryCode
+        ? `${flag} ${countryCode}`
+        : `${flag} VPN`;
+      vpnBadge = '<span class="qbadge vpn-badge" title="' + esc(q.vpnNote || 'Nhiệm vụ này yêu cầu VPN') + '">Cần VPN: ' + esc(countryLabel) + '</span>';
     }
 
     const icons = resolveQuestIcons(q);
@@ -2427,7 +2470,12 @@ function _renderQuestsInternal(id, refs) {
     if (q.rewardName) metaParts.push('<span class="qmeta-chip reward-name" title="Phần thưởng">🎁 ' + esc(q.rewardName) + '</span>');
     if (taskType) metaParts.push('<span class="qmeta-chip" title="Loại nhiệm vụ">' + esc(taskLabel(taskType)) + '</span>');
     if (expiryText) metaParts.push('<span class="qmeta-chip expiry" title="Hết hạn: ' + esc(new Date(q.expiresAt).toLocaleString('vi-VN')) + '">⏳ ' + esc(expiryText) + '</span>');
-    if (q.vpnRequired && q.targetCountryName) metaParts.push('<span class="qmeta-chip vpn-info" title="' + esc(q.vpnNote || '') + '">📍 ' + esc((q.targetCountryFlag || '') + ' ' + q.targetCountryName) + '</span>');
+    if (isQuestOutOfRegion(q)) {
+      const noteText = q.vpnNote || 'Đổi VPN sang khu vực hỗ trợ rồi nhấn Làm mới.';
+      metaParts.push('<span class="qmeta-chip vpn-info" title="' + esc(noteText) + '">🛡️ ' + esc(noteText) + '</span>');
+    } else if (q.vpnRequired && q.targetCountryName) {
+      metaParts.push('<span class="qmeta-chip vpn-info" title="' + esc(q.vpnNote || '') + '">📍 ' + esc((q.targetCountryFlag || '') + ' ' + q.targetCountryName) + '</span>');
+    }
 
     const nameCell =
       '<div class="qname-container">' +
@@ -2442,7 +2490,9 @@ function _renderQuestsInternal(id, refs) {
     const isComplete = prog.complete === true;
     const isIgnoredRow = ignoredSet.has(String(q.id));
     const isUnsupportedRow = !q.supported && !q.completedAt && !q.claimedAt && !isRunning;
-    const ignoreBtnHtml = isRunning
+    const ignoreBtnHtml = isQuestOutOfRegion(q)
+      ? ""
+      : isRunning
       ? '<button type="button" class="qignore-btn qskip" data-id="' + esc(q.id) + '" title="Bỏ qua nhiệm vụ bị kẹt">Bỏ qua</button>'
       : '<button type="button" class="qignore-btn qignore" data-id="' + esc(q.id) + '" title="' + (isIgnoredRow ? "Hiện lại nhiệm vụ" : (isUnsupportedRow ? "Ẩn nhiệm vụ không được hỗ trợ khỏi tài khoản này" : "Ẩn nhiệm vụ và không thêm vào hàng đợi")) + '">' + (isIgnoredRow ? "Hoàn tác" : (isUnsupportedRow ? "Ẩn khỏi tài khoản này" : "Ẩn")) + '</button>';
     tr.innerHTML =
@@ -3056,6 +3106,7 @@ function renderMain() {
     '<button type="button" class="qfilter-btn" data-filter="console">Console</button>' +
     '<button type="button" class="qfilter-btn" data-filter="completed">Đã xong</button>' +
     '<button type="button" class="qfilter-btn" data-filter="ignored">Đã ẩn</button>' +
+    '<button type="button" class="qfilter-btn out-of-region-tab" data-filter="out-of-region" id="filter-out-of-region">Ngoài khu vực</button>' +
     '</div>' +
     '<select class="quest-sort-select" aria-label="Sắp xếp nhiệm vụ" title="Sắp xếp nhiệm vụ">' +
     '<option value="default">Thứ tự: Mặc định</option>' +

@@ -990,10 +990,12 @@ function listCandidatesSnippet(orbOnly, queueOrder, options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const currentCountry = opts.currentCountry ?? null;
   const regionEntries = opts.regionMap || null;
+  const includeConsoleIds = Array.isArray(opts.includeConsoleIds) ? opts.includeConsoleIds.map(String) : [];
   return `(async () => {
-  const out = { ok: false, candidates: [], active: [], error: null };
+  const out = { ok: false, candidates: [], active: [], skippedConsole: 0, error: null };
   ${QUEST_PRELUDE}
   const regionHelpers = (${createQuestRegionHelpers.toString()})();
+  const includeConsoleSet = new Set(${JSON.stringify(includeConsoleIds)});
 
   const now = Date.now();
   const activeEntries = [];
@@ -1066,6 +1068,10 @@ function listCandidatesSnippet(orbOnly, queueOrder, options = {}) {
     const discordReg = regionHelpers.extractDiscordRegionRestrictions(quest);
     const regEval = regionHelpers.evaluateQuestRegion(quest, ${JSON.stringify(regionEntries)}, ${JSON.stringify(currentCountry)});
     if (regEval.outOfRegion) continue;
+    if (isConsoleOnly && !includeConsoleSet.has(String(quest.id))) {
+      out.skippedConsole++;
+      continue;
+    }
     const vpnRequired = regEval.vpnRequired;
 
     const rawApp = cfg.application || quest.application || {};

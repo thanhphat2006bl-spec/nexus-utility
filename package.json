@@ -4,7 +4,7 @@
   "author": {
     "name": "Nexus Utility"
   },
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Nexus Utility — Isolated multi-account desktop app for Discord quests and profile customization.",
   "main": "src/main/main.js",
   "license": "MIT",

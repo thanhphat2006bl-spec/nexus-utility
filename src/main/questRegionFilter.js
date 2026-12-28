@@ -8,9 +8,11 @@ const REGIONS_CACHE_TTL_MS = 5 * 60 * 1000;
  * runs both in Node (main process) and inside CDP browser snippets.
  */
 function createQuestRegionHelpers() {
+  const UK_INFO = { name: 'Vương quốc Anh (UK)', flag: '🇬🇧', code: 'GB' };
   const COUNTRY_MAP = {
     US: { name: 'Hoa Kỳ', flag: '🇺🇸', code: 'US' },
-    GB: { name: 'Vương quốc Anh (UK)', flag: '🇬🇧', code: 'GB' },
+    GB: UK_INFO,
+    UK: UK_INFO,
     DE: { name: 'Đức', flag: '🇩🇪', code: 'DE' },
     FR: { name: 'Pháp', flag: '🇫🇷', code: 'FR' },
     CA: { name: 'Canada', flag: '🇨🇦', code: 'CA' },
@@ -23,8 +25,11 @@ function createQuestRegionHelpers() {
     VN: { name: 'Việt Nam', flag: '🇻🇳', code: 'VN' },
     SG: { name: 'Singapore', flag: '🇸🇬', code: 'SG' },
     ID: { name: 'Indonesia', flag: '🇮🇩', code: 'ID' },
+    MY: { name: 'Malaysia', flag: '🇲🇾', code: 'MY' },
     PH: { name: 'Philippines', flag: '🇵🇭', code: 'PH' },
     TH: { name: 'Thái Lan', flag: '🇹🇭', code: 'TH' },
+    TW: { name: 'Đài Loan', flag: '🇹🇼', code: 'TW' },
+    HK: { name: 'Hồng Kông', flag: '🇭🇰', code: 'HK' },
     IN: { name: 'Ấn Độ', flag: '🇮🇳', code: 'IN' },
     ES: { name: 'Tây Ban Nha', flag: '🇪🇸', code: 'ES' },
     IT: { name: 'Ý', flag: '🇮🇹', code: 'IT' },
@@ -156,11 +161,13 @@ function createQuestRegionHelpers() {
         ? apiInclude
         : (discordReg.allowed.length > 0 ? discordReg.allowed : apiInclude));
     const preferredOrder = ['US', 'DE', 'GB', 'CA', 'FR', 'JP', 'AU'];
+    const blockedSet = new Set([...discordReg.blockList, ...apiExclude]);
     let targetCode = null;
     if (allowPool.length > 0) {
-      targetCode = preferredOrder.find(c => allowPool.includes(c)) || allowPool[0];
+      targetCode = preferredOrder.find(c => allowPool.includes(c) && !blockedSet.has(c)) ||
+        allowPool.find(c => !blockedSet.has(c)) ||
+        allowPool[0];
     } else {
-      const blockedSet = new Set([...discordReg.blockList, ...apiExclude]);
       targetCode = preferredOrder.find(c => !blockedSet.has(c)) || 'US';
     }
     const info = getCountryInfo(targetCode) || { name: targetCode, flag: '🌍', code: targetCode };
